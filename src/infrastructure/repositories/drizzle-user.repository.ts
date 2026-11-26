@@ -1,4 +1,4 @@
-import { asc, eq, ilike, inArray, or } from "drizzle-orm";
+import { asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { Locale, UserProfile, UserRole } from "@/domain/entities/user";
 import type { UserRepository } from "@/domain/repositories/user.repository";
 import { getDb } from "../database/db";
@@ -54,6 +54,49 @@ export class DrizzleUserRepository implements UserRepository {
         .orderBy(asc(users.email));
     }
     return db.select(USER_COLUMNS).from(users).orderBy(asc(users.email));
+  }
+
+  async findPaginated(options: {
+    search?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ users: UserProfile[]; total: number }> {
+    const db = getDb();
+    const term = options.search?.trim();
+    const condition = term
+      ? or(
+          ilike(users.email, `%${term}%`),
+          ilike(users.displayName, `%${term}%`),
+        )
+      : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      condition
+        ? db
+            .select(USER_COLUMNS)
+            .from(users)
+            .where(condition)
+            .orderBy(asc(users.email))
+            .limit(options.limit)
+            .offset(options.offset)
+        : db
+            .select(USER_COLUMNS)
+            .from(users)
+            .orderBy(asc(users.email))
+            .limit(options.limit)
+            .offset(options.offset),
+      condition
+        ? db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(users)
+            .where(condition)
+        : db.select({ count: sql<number>`count(*)::int` }).from(users),
+    ]);
+
+    return {
+      users: rows,
+      total: countRows[0]?.count ?? 0,
+    };
   }
 
   async upsert(user: {

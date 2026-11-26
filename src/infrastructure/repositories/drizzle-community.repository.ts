@@ -46,8 +46,16 @@ export class DrizzleCommunityRepository implements CommunityRepository {
     return rows[0] ?? null;
   }
 
-  async findPublicOrMemberCommunities(userId: string): Promise<Community[]> {
+  async findPublicOrMemberCommunities(userId: string | null): Promise<Community[]> {
     const db = getDb();
+    if (!userId) {
+      return db
+        .select(COMMUNITY_COLUMNS)
+        .from(communities)
+        .where(eq(communities.isPublic, true))
+        .orderBy(desc(communities.createdAt));
+    }
+
     const memberRows = await db
       .select({ communityId: communityMembers.communityId })
       .from(communityMembers)
@@ -96,6 +104,33 @@ export class DrizzleCommunityRepository implements CommunityRepository {
         isPublic: input.isPublic,
         inviteCode: input.inviteCode.toUpperCase(),
       })
+      .returning(COMMUNITY_COLUMNS);
+    return row;
+  }
+
+  async update(
+    id: string,
+    input: {
+      name?: string;
+      description?: string;
+      isPublic?: boolean;
+      inviteCode?: string;
+    },
+  ): Promise<Community> {
+    const db = getDb();
+    const patch: Partial<typeof communities.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+    if (input.name !== undefined) patch.name = input.name;
+    if (input.description !== undefined) patch.description = input.description;
+    if (input.isPublic !== undefined) patch.isPublic = input.isPublic;
+    if (input.inviteCode !== undefined) {
+      patch.inviteCode = input.inviteCode.toUpperCase();
+    }
+    const [row] = await db
+      .update(communities)
+      .set(patch)
+      .where(eq(communities.id, id))
       .returning(COMMUNITY_COLUMNS);
     return row;
   }

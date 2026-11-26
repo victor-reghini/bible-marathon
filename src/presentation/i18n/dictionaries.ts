@@ -43,6 +43,10 @@ export interface UiDictionary {
     showAllTranslations: string;
     favoritesLabel: string;
     search: string;
+    previous: string;
+    next: string;
+    pageOf: string;
+    showingRange: string;
   };
   moods: Record<MoodType, { label: string; description: string }>;
   planModes: Record<PlanMode, string>;
@@ -141,6 +145,7 @@ export interface UiDictionary {
     deleteSharedTitle: string;
     deleteSharedWarning: string;
     openTracking: string;
+    jumpToPending: string;
   };
   communitiesPage: {
     title: string;
@@ -180,6 +185,18 @@ export interface UiDictionary {
     streakCol: string;
     statusCol: string;
     inviteCodeLabel: string;
+    publicLabel: string;
+    privateLabel: string;
+    visibilityLabel: string;
+    publicOptionDesc: string;
+    privateOptionDesc: string;
+    makePublic: string;
+    makePrivate: string;
+    copyInviteCode: string;
+    inviteCodeCopied: string;
+    regenerateCode: string;
+    regenerateCodeConfirm: string;
+    privateCodeOrganizerOnly: string;
   };
   adminPage: {
     title: string;
@@ -271,6 +288,10 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       showAllTranslations: "Mostrar todas",
       favoritesLabel: "Traduções favoritas",
       search: "Buscar",
+      previous: "Anterior",
+      next: "Próxima",
+      pageOf: "Página {page} de {total}",
+      showingRange: "Mostrando {start}-{end} de {total}",
     },
     moods: {
       inspired: { label: "Inspirado", description: "Texto falou fundo e trouxe clareza" },
@@ -391,6 +412,7 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       deleteSharedWarning:
         "Este plano está compartilhado (público ou em comunidade). Excluí-lo removerá também as inscrições vinculadas a ele. Deseja realmente excluir?",
       openTracking: "Abrir acompanhamento completo",
+      jumpToPending: "Ir para primeira pendente",
     },
     communitiesPage: {
       title: "Comunidades de Leitura",
@@ -432,6 +454,18 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       streakCol: "Sequência",
       statusCol: "Situação",
       inviteCodeLabel: "Código de convite",
+      publicLabel: "Pública",
+      privateLabel: "Privada",
+      visibilityLabel: "Visibilidade da comunidade",
+      publicOptionDesc: "Visível na aba Explorar e aberta para qualquer leitor participar.",
+      privateOptionDesc: "Oculta na busca pública; entrada apenas pelo código de convite.",
+      makePublic: "Tornar pública",
+      makePrivate: "Tornar privada",
+      copyInviteCode: "Copiar código",
+      inviteCodeCopied: "Código de convite copiado.",
+      regenerateCode: "Gerar novo código",
+      regenerateCodeConfirm: "Gerar um novo código invalidará o código anterior. Continuar?",
+      privateCodeOrganizerOnly: "Comunidade privada: apenas o organizador pode compartilhar o código de convite.",
     },
     adminPage: {
       title: "Administração de Organizadores",
@@ -514,6 +548,10 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       showAllTranslations: "Show all",
       favoritesLabel: "Favorite translations",
       search: "Search",
+      previous: "Previous",
+      next: "Next",
+      pageOf: "Page {page} of {total}",
+      showingRange: "Showing {start}-{end} of {total}",
     },
     moods: {
       inspired: { label: "Inspired", description: "Passage spoke deeply and brought clarity" },
@@ -630,6 +668,7 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       deleteSharedWarning:
         "This plan is shared (public or inside a community). Deleting it also removes linked enrollments. Are you sure you want to delete it?",
       openTracking: "Open full tracker",
+      jumpToPending: "Jump to first pending",
     },
     communitiesPage: {
       title: "Reading Communities",
@@ -670,6 +709,18 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       streakCol: "Streak",
       statusCol: "Status",
       inviteCodeLabel: "Invite code",
+      publicLabel: "Public",
+      privateLabel: "Private",
+      visibilityLabel: "Community visibility",
+      publicOptionDesc: "Listed in Explore and open for any reader to join.",
+      privateOptionDesc: "Hidden from public search; accessible only via invite code.",
+      makePublic: "Make public",
+      makePrivate: "Make private",
+      copyInviteCode: "Copy code",
+      inviteCodeCopied: "Invite code copied.",
+      regenerateCode: "Generate new code",
+      regenerateCodeConfirm: "Generating a new code will invalidate the previous one. Continue?",
+      privateCodeOrganizerOnly: "Private community: only the organizer can share the invite code.",
     },
     adminPage: {
       title: "Organizer Management",
@@ -752,6 +803,10 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       showAllTranslations: "Mostrar todas",
       favoritesLabel: "Traducciones favoritas",
       search: "Buscar",
+      previous: "Anterior",
+      next: "Siguiente",
+      pageOf: "Página {page} de {total}",
+      showingRange: "Mostrando {start}-{end} de {total}",
     },
     moods: {
       inspired: { label: "Inspirado", description: "El texto trajo claridad" },
@@ -863,6 +918,7 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       deleteSharedWarning:
         "Este plan está compartido. Eliminarlo borrará las inscripciones vinculadas. ¿Deseas continuar?",
       openTracking: "Abrir seguimiento completo",
+      jumpToPending: "Ir a primera pendiente",
     },
     communitiesPage: {
       title: "Comunidades de Lectura",
@@ -902,6 +958,18 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       streakCol: "Racha",
       statusCol: "Estado",
       inviteCodeLabel: "Código de invitación",
+      publicLabel: "Pública",
+      privateLabel: "Privada",
+      visibilityLabel: "Visibilidad de la comunidad",
+      publicOptionDesc: "Visible en Explorar y abierta para que cualquier lector se una.",
+      privateOptionDesc: "Oculta de la búsqueda pública; acceso solo mediante código de invitación.",
+      makePublic: "Hacer pública",
+      makePrivate: "Hacer privada",
+      copyInviteCode: "Copiar código",
+      inviteCodeCopied: "Código de invitación copiado.",
+      regenerateCode: "Generar nuevo código",
+      regenerateCodeConfirm: "Generar un nuevo código invalidará el código anterior. ¿Continuar?",
+      privateCodeOrganizerOnly: "Comunidad privada: solo el organizador puede compartir el código de invitación.",
     },
     adminPage: {
       title: "Administración de Organizadores",
@@ -983,6 +1051,10 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       showAllTranslations: "Mostra tutte",
       favoritesLabel: "Traduzioni preferite",
       search: "Cerca",
+      previous: "Precedente",
+      next: "Successiva",
+      pageOf: "Pagina {page} di {total}",
+      showingRange: "Visualizzati {start}-{end} di {total}",
     },
     moods: {
       inspired: { label: "Ispirato", description: "Il testo ha portato chiarezza" },
@@ -1094,6 +1166,7 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       deleteSharedWarning:
         "Questo piano è condiviso. Eliminandolo verranno rimosse anche le iscrizioni collegate. Confermi?",
       openTracking: "Apri monitoraggio completo",
+      jumpToPending: "Vai alla prima in sospeso",
     },
     communitiesPage: {
       title: "Comunità di Lettura",
@@ -1133,6 +1206,18 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       streakCol: "Serie",
       statusCol: "Stato",
       inviteCodeLabel: "Codice invito",
+      publicLabel: "Pubblica",
+      privateLabel: "Privata",
+      visibilityLabel: "Visibilità della comunità",
+      publicOptionDesc: "Visibile in Esplora e aperta a qualsiasi lettore.",
+      privateOptionDesc: "Nascosta dalla ricerca pubblica; accesso solo con codice invito.",
+      makePublic: "Rendi pubblica",
+      makePrivate: "Rendi privata",
+      copyInviteCode: "Copia codice",
+      inviteCodeCopied: "Codice invito copiato.",
+      regenerateCode: "Genera nuovo codice",
+      regenerateCodeConfirm: "Generare un nuovo codice annullerà il precedente. Continuare?",
+      privateCodeOrganizerOnly: "Comunità privata: solo l'organizzatore può condividere il codice invito.",
     },
     adminPage: {
       title: "Gestione Organizzatori",
@@ -1214,6 +1299,10 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       showAllTranslations: "Tout afficher",
       favoritesLabel: "Traductions favorites",
       search: "Rechercher",
+      previous: "Précédent",
+      next: "Suivant",
+      pageOf: "Page {page} sur {total}",
+      showingRange: "Affichage {start}-{end} sur {total}",
     },
     moods: {
       inspired: { label: "Inspiré", description: "Passage marquant et lumineux" },
@@ -1325,6 +1414,7 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       deleteSharedWarning:
         "Ce plan est partagé. Sa suppression effacera les inscriptions associées. Confirmer ?",
       openTracking: "Ouvrir le suivi complet",
+      jumpToPending: "Aller à la première en attente",
     },
     communitiesPage: {
       title: "Communautés de Lecture",
@@ -1364,6 +1454,18 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
       streakCol: "Série",
       statusCol: "Statut",
       inviteCodeLabel: "Code d'invitation",
+      publicLabel: "Publique",
+      privateLabel: "Privée",
+      visibilityLabel: "Visibilité de la communauté",
+      publicOptionDesc: "Visible dans Explorer et ouverte à tout lecteur.",
+      privateOptionDesc: "Masquée de la recherche publique ; accès uniquement par code d'invitation.",
+      makePublic: "Rendre publique",
+      makePrivate: "Rendre privée",
+      copyInviteCode: "Copier le code",
+      inviteCodeCopied: "Code d'invitation copié.",
+      regenerateCode: "Générer un nouveau code",
+      regenerateCodeConfirm: "Générer un nouveau code invalidera le précédent. Continuer ?",
+      privateCodeOrganizerOnly: "Communauté privée : seul l'organisateur peut partager le code d'invitation.",
     },
     adminPage: {
       title: "Gestion des Organisateurs",

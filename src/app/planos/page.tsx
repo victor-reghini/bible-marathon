@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { BibleTranslation } from "@/domain/entities/bible";
 import type { ReadingPlan } from "@/domain/entities/reading-plan";
 import type { DashboardMetrics, PlanProgressSummary } from "@/domain/value-objects/metrics";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import type { ReadingPlanWithSharingInfo } from "@/application/use-cases/manage-plans.use-case";
 import { AppShell } from "@/presentation/components/app-shell";
 import { EnrollModal } from "@/presentation/components/plan-modals";
@@ -14,6 +15,7 @@ import {
   ErrorBanner,
   LoadingPaper,
   ModalDialog,
+  PaginationControls,
   ProgressBar,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
@@ -28,6 +30,11 @@ export default function PlansPage() {
   const { t, formatDate } = useI18n();
 
   const [tab, setTab] = useState<PlansTab>("active");
+  const [page, setPage] = useState(1);
+  const switchTab = (nextTab: PlansTab) => {
+    setTab(nextTab);
+    setPage(1);
+  };
   const [myPlans, setMyPlans] = useState<ReadingPlanWithSharingInfo[]>([]);
   const [publicPlans, setPublicPlans] = useState<ReadingPlan[]>([]);
   const [enrollments, setEnrollments] = useState<PlanProgressSummary[]>([]);
@@ -209,7 +216,7 @@ export default function PlansPage() {
           <>
             <button
               type="button"
-              onClick={() => setTab("active")}
+              onClick={() => switchTab("active")}
               className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold ${
                 tab === "active"
                   ? "bg-[#3E5C45] text-[#FAF7EE]"
@@ -220,7 +227,7 @@ export default function PlansPage() {
             </button>
             <button
               type="button"
-              onClick={() => setTab("mine")}
+              onClick={() => switchTab("mine")}
               className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold ${
                 tab === "mine"
                   ? "bg-[#3E5C45] text-[#FAF7EE]"
@@ -233,7 +240,7 @@ export default function PlansPage() {
         )}
         <button
           type="button"
-          onClick={() => setTab("public")}
+          onClick={() => switchTab("public")}
           className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold ${
             tab === "public"
               ? "bg-[#3E5C45] text-[#FAF7EE]"
@@ -245,7 +252,7 @@ export default function PlansPage() {
         {user && (
           <button
             type="button"
-            onClick={() => setTab("completed")}
+            onClick={() => switchTab("completed")}
             className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold ${
               tab === "completed"
                 ? "bg-[#6E4F3A] text-[#FAF7EE]"
@@ -270,7 +277,7 @@ export default function PlansPage() {
                 action={
                   <button
                     type="button"
-                    onClick={() => setTab("public")}
+                    onClick={() => switchTab("public")}
                     className="min-h-[44px] rounded-lg bg-[#3E5C45] px-4 text-sm font-semibold text-[#FAF7EE]"
                   >
                     {t.dashboard.explorePlans}
@@ -280,9 +287,11 @@ export default function PlansPage() {
             );
           }
 
+          const paged = paginateArray(list, page, 10);
           return (
-            <div className="grid gap-4 md:grid-cols-2">
-              {list.map((enr) => (
+            <div className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                {paged.items.map((enr) => (
                 <article
                   key={enr.enrollmentId}
                   className="flex flex-col justify-between rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-5"
@@ -327,7 +336,18 @@ export default function PlansPage() {
                     </button>
                   </div>
                 </article>
-              ))}
+                ))}
+              </div>
+              <PaginationControls
+                page={paged.pagination.page}
+                totalPages={paged.pagination.totalPages}
+                totalItems={paged.pagination.totalItems}
+                pageSize={paged.pagination.pageSize}
+                onPageChange={(next) => {
+                  setPage(next);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
             </div>
           );
         })()
@@ -352,9 +372,11 @@ export default function PlansPage() {
             );
           }
 
+          const paged = paginateArray(list, page, 10);
           return (
-            <div className="grid gap-4 md:grid-cols-2">
-              {list.map((plan) => {
+            <div className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                {paged.items.map((plan) => {
                 const isOwner = Boolean(user && plan.ownerId === user.uid);
                 const sharingPlan = "isShared" in plan ? plan : null;
                 return (
@@ -465,7 +487,18 @@ export default function PlansPage() {
                     </div>
                   </article>
                 );
-              })}
+                })}
+              </div>
+              <PaginationControls
+                page={paged.pagination.page}
+                totalPages={paged.pagination.totalPages}
+                totalItems={paged.pagination.totalItems}
+                pageSize={paged.pagination.pageSize}
+                onPageChange={(next) => {
+                  setPage(next);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
             </div>
           );
         })()

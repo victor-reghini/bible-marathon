@@ -14,6 +14,7 @@ import type {
   DashboardMetrics,
   TodayPlanItemSummary,
 } from "@/domain/value-objects/metrics";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import { AppShell } from "@/presentation/components/app-shell";
 import { TranslationSelect } from "@/presentation/components/translation-select";
 import {
@@ -22,6 +23,7 @@ import {
   LoadingPaper,
   ModalDialog,
   MoodSelector,
+  PaginationControls,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
 import { useI18n } from "@/presentation/i18n/i18n-context";
@@ -31,6 +33,7 @@ export default function TodayReadingPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const { t, getBookName, formatDate } = useI18n();
   const [tab, setTab] = useState<"plan" | "manual">("plan");
+  const [todayPage, setTodayPage] = useState(1);
   const [dashboard, setDashboard] = useState<DashboardMetrics | null>(null);
   const [books, setBooks] = useState<BibleBook[]>([]);
   const [translations, setTranslations] = useState<BibleTranslation[]>([]);
@@ -102,7 +105,7 @@ export default function TodayReadingPage() {
     }
   }, [authLoading, loadData]);
 
-  // Group today's items by plan + dayNumber so multiple steps on same day appear together clearly
+  // Group today's items by plan + dayNumber (chunking large flexible groups into <= 15 items)
   const groupedTodaySections = useMemo(() => {
     if (!dashboard) return [];
     const groups = new Map<
@@ -130,8 +133,35 @@ export default function TodayReadingPage() {
       }
       group.items.push(item);
     }
-    return Array.from(groups.values());
+
+    const result: Array<{
+      key: string;
+      planTitle: string;
+      dayNumber: number | null;
+      scheduledDate: string | null;
+      items: TodayPlanItemSummary[];
+    }> = [];
+
+    for (const g of groups.values()) {
+      if (g.dayNumber == null && g.items.length > 15) {
+        for (let i = 0; i < g.items.length; i += 15) {
+          result.push({
+            ...g,
+            key: `${g.key}-chunk-${i}`,
+            items: g.items.slice(i, i + 15),
+          });
+        }
+      } else {
+        result.push(g);
+      }
+    }
+    return result;
   }, [dashboard]);
+
+  const pagedTodaySections = useMemo(
+    () => paginateArray(groupedTodaySections, todayPage, 8),
+    [groupedTodaySections, todayPage],
+  );
 
   const activeTranslation = useMemo(
     () => translations.find((t) => t.id === manualTranslationId) ?? translations[0],
@@ -343,7 +373,7 @@ export default function TodayReadingPage() {
               />
             ) : (
               <div className="space-y-4">
-                {groupedTodaySections.map((group) => (
+                {pagedTodaySections.items.map((group) => (
                   <section
                     key={group.key}
                     className="rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-4 space-y-3"
@@ -405,6 +435,16 @@ export default function TodayReadingPage() {
                     </div>
                   </section>
                 ))}
+                <PaginationControls
+                  page={pagedTodaySections.pagination.page}
+                  totalPages={pagedTodaySections.pagination.totalPages}
+                  totalItems={pagedTodaySections.pagination.totalItems}
+                  pageSize={pagedTodaySections.pagination.pageSize}
+                  onPageChange={(next) => {
+                    setTodayPage(next);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
               </div>
             )
           ) : (

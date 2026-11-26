@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { MoodType } from "@/domain/entities/reading-log";
 import { useI18n } from "@/presentation/i18n/i18n-context";
 import { MOOD_OPTIONS } from "@/presentation/lib/api-client";
@@ -212,5 +212,121 @@ export function ModalDialog({
         {children}
       </div>
     </div>
+  );
+}
+
+function getVisiblePageNumbers(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages: Array<number | "ellipsis"> = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+
+  if (left > 2) {
+    pages.push("ellipsis");
+  }
+  for (let p = left; p <= right; p++) {
+    pages.push(p);
+  }
+  if (right < total - 1) {
+    pages.push("ellipsis");
+  }
+  pages.push(total);
+  return pages;
+}
+
+export function PaginationControls({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+  itemLabel,
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+  itemLabel?: string;
+}) {
+  const { t } = useI18n();
+  if (totalPages <= 1) return null;
+
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const end = Math.min(safePage * pageSize, totalItems);
+  const visiblePages = getVisiblePageNumbers(safePage, totalPages);
+
+  const rangeText = t.common.showingRange
+    .replace("{start}", String(start))
+    .replace("{end}", String(end))
+    .replace("{total}", String(totalItems));
+  const pageOfText = t.common.pageOf
+    .replace("{page}", String(safePage))
+    .replace("{total}", String(totalPages));
+
+  return (
+    <nav
+      aria-label={pageOfText}
+      className="flex flex-col gap-3 rounded-xl border border-[#D8CEB8] bg-[#EFE9DA] p-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="text-xs font-medium text-[#5C5145] tabular-nums">
+        {rangeText}
+        {itemLabel ? ` (${itemLabel})` : ""}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onPageChange(safePage - 1)}
+          disabled={safePage <= 1}
+          aria-label={t.common.previous}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#BFB297] bg-[#FAF7EE] px-3 text-xs font-semibold text-[#2A231C] transition-colors hover:bg-[#E2D9C5] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E5C45]"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          <span>{t.common.previous}</span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {visiblePages.map((entry, idx) =>
+            entry === "ellipsis" ? (
+              <span
+                key={`ellipsis-${idx}`}
+                className="inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-xs font-semibold text-[#5C5145]"
+              >
+                ...
+              </span>
+            ) : (
+              <button
+                key={entry}
+                type="button"
+                onClick={() => onPageChange(entry)}
+                aria-current={entry === safePage ? "page" : undefined}
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E5C45] ${
+                  entry === safePage
+                    ? "border-[#3E5C45] bg-[#3E5C45] text-[#FAF7EE]"
+                    : "border-[#D8CEB8] bg-[#FAF7EE] text-[#2A231C] hover:bg-[#E2D9C5]"
+                }`}
+              >
+                {entry}
+              </button>
+            ),
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onPageChange(safePage + 1)}
+          disabled={safePage >= totalPages}
+          aria-label={t.common.next}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#BFB297] bg-[#FAF7EE] px-3 text-xs font-semibold text-[#2A231C] transition-colors hover:bg-[#E2D9C5] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E5C45]"
+        >
+          <span>{t.common.next}</span>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </nav>
   );
 }

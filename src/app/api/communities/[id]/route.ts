@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { UpdateCommunitySchema } from "@/application/dtos/schemas";
 import { container } from "@/infrastructure/di/container";
 import {
   handleApiError,
@@ -18,6 +19,26 @@ export async function GET(
       user?.uid ?? null,
     );
     return NextResponse.json(detail);
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await context.params;
+    const user = await requireAuth(request);
+    const body = await request.json();
+    const parsed = UpdateCommunitySchema.parse(body);
+    const community = await container.manageCommunitiesUseCase.updateCommunity(
+      id,
+      user.uid,
+      parsed,
+    );
+    return NextResponse.json({ community });
   } catch (err) {
     return handleApiError(err);
   }

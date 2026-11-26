@@ -4,6 +4,11 @@ export interface UserRepository {
   findById(id: string): Promise<UserProfile | null>;
   findByIds(ids: string[]): Promise<UserProfile[]>;
   findAll(search?: string): Promise<UserProfile[]>;
+  findPaginated(options: {
+    search?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ users: UserProfile[]; total: number }>;
   upsert(user: {
     id: string;
     email: string;

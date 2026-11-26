@@ -35,6 +35,10 @@ export interface ReadingLogFilter {
 export interface ReadingLogRepository {
   findById(id: string): Promise<ReadingLog | null>;
   findByUserId(userId: string, filter?: ReadingLogFilter): Promise<ReadingLog[]>;
+  countByUserId(
+    userId: string,
+    filter?: Omit<ReadingLogFilter, "limit" | "offset">,
+  ): Promise<number>;
   findByUserIds(userIds: string[]): Promise<ReadingLog[]>;
   findByEnrollmentId(enrollmentId: string): Promise<ReadingLog[]>;
   findByEnrollmentAndItem(enrollmentId: string, planItemId: string): Promise<ReadingLog | null>;

@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Globe, Lock } from "lucide-react";
 import type { CommunitySummary } from "@/domain/entities/community";
 import { ADMIN_EMAIL } from "@/domain/entities/user";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import { AppShell } from "@/presentation/components/app-shell";
 import {
   EmptyPaperState,
   ErrorBanner,
   LoadingPaper,
   ModalDialog,
+  PaginationControls,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
 import { useI18n } from "@/presentation/i18n/i18n-context";
@@ -22,6 +25,7 @@ export default function CommunitiesPage() {
   const { t } = useI18n();
 
   const [tab, setTab] = useState<"mine" | "explore">("mine");
+  const [page, setPage] = useState(1);
   const [communities, setCommunities] = useState<CommunitySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +137,10 @@ export default function CommunitiesPage() {
   const myCommunities = communities.filter((c) => c.isMember || c.isOrganizer);
   const publicCommunities = communities.filter((c) => c.isPublic);
   const visibleList = tab === "mine" ? myCommunities : publicCommunities;
+  const pagedCommunities = useMemo(
+    () => paginateArray(visibleList, page, 10),
+    [visibleList, page],
+  );
 
   return (
     <AppShell
@@ -203,7 +211,10 @@ export default function CommunitiesPage() {
         {user && (
           <button
             type="button"
-            onClick={() => setTab("mine")}
+            onClick={() => {
+              setTab("mine");
+              setPage(1);
+            }}
             className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold ${
               tab === "mine"
                 ? "bg-[#3E5C45] text-[#FAF7EE]"
@@ -215,7 +226,10 @@ export default function CommunitiesPage() {
         )}
         <button
           type="button"
-          onClick={() => setTab("explore")}
+          onClick={() => {
+            setTab("explore");
+            setPage(1);
+          }}
           className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold ${
             tab === "explore"
               ? "bg-[#3E5C45] text-[#FAF7EE]"
@@ -234,59 +248,82 @@ export default function CommunitiesPage() {
           description={t.communitiesPage.organizerOnlyHint}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {visibleList.map((comm) => (
-            <article
-              key={comm.id}
-              className="flex flex-col justify-between rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-5"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                  <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#6E4F3A]">
-                    {comm.membersCount} {t.communitiesPage.membersCount}
-                  </span>
-                  <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#5C5145]">
-                    {comm.plansCount} {t.nav.plans.toLowerCase()}
-                  </span>
-                  {comm.isOrganizer && (
-                    <span className="rounded border border-[#B7CEBC] bg-[#E3ECE4] px-2 py-0.5 text-[#2B4330]">
-                      {t.adminPage.roleOrganizer}
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {pagedCommunities.items.map((comm) => (
+              <article
+                key={comm.id}
+                className="flex flex-col justify-between rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-5"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    {comm.isPublic ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-[#B7CEBC] bg-[#E3ECE4] px-2 py-0.5 text-[#2B4330]">
+                        <Globe className="h-3 w-3" aria-hidden="true" />
+                        <span>{t.communitiesPage.publicLabel}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded border border-[#DFB99E] bg-[#F5E6DB] px-2 py-0.5 text-[#7D411D]">
+                        <Lock className="h-3 w-3" aria-hidden="true" />
+                        <span>{t.communitiesPage.privateLabel}</span>
+                      </span>
+                    )}
+                    <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#6E4F3A]">
+                      {comm.membersCount} {t.communitiesPage.membersCount}
                     </span>
+                    <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#5C5145]">
+                      {comm.plansCount} {t.nav.plans.toLowerCase()}
+                    </span>
+                    {comm.isOrganizer && (
+                      <span className="rounded border border-[#B7CEBC] bg-[#E3ECE4] px-2 py-0.5 text-[#2B4330]">
+                        {t.adminPage.roleOrganizer}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="mt-2.5 font-serif-editorial text-lg font-semibold text-[#2A231C]">
+                    <Link href={`/comunidades/${comm.id}`} className="hover:underline">
+                      {comm.name}
+                    </Link>
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#5C5145]">
+                    {t.adminPage.roleOrganizer}: {comm.organizerName}
+                  </p>
+                  {comm.description && (
+                    <p className="mt-2 text-sm text-[#5C5145]">{comm.description}</p>
                   )}
                 </div>
 
-                <h2 className="mt-2.5 font-serif-editorial text-lg font-semibold text-[#2A231C]">
-                  <Link href={`/comunidades/${comm.id}`} className="hover:underline">
-                    {comm.name}
-                  </Link>
-                </h2>
-                <p className="mt-0.5 text-xs text-[#5C5145]">
-                  {t.adminPage.roleOrganizer}: {comm.organizerName}
-                </p>
-                {comm.description && (
-                  <p className="mt-2 text-sm text-[#5C5145]">{comm.description}</p>
-                )}
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E6DEC9] pt-3">
-                <Link
-                  href={`/comunidades/${comm.id}`}
-                  className="inline-flex min-h-[44px] items-center rounded-lg bg-[#3E5C45] px-4 text-xs font-semibold text-[#FAF7EE] hover:bg-[#314A37]"
-                >
-                  Abrir comunidade
-                </Link>
-                {!comm.isMember && !comm.isOrganizer && (
-                  <button
-                    type="button"
-                    onClick={() => handleJoinPublic(comm.id)}
-                    className="min-h-[44px] rounded-lg border border-[#6E4F3A] bg-[#EFE9DA] px-4 text-xs font-semibold text-[#6E4F3A]"
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E6DEC9] pt-3">
+                  <Link
+                    href={`/comunidades/${comm.id}`}
+                    className="inline-flex min-h-[44px] items-center rounded-lg bg-[#3E5C45] px-4 text-xs font-semibold text-[#FAF7EE] hover:bg-[#314A37]"
                   >
-                    {t.communitiesPage.joinButton}
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+                    Abrir comunidade
+                  </Link>
+                  {!comm.isMember && !comm.isOrganizer && comm.isPublic && (
+                    <button
+                      type="button"
+                      onClick={() => handleJoinPublic(comm.id)}
+                      className="min-h-[44px] rounded-lg border border-[#6E4F3A] bg-[#EFE9DA] px-4 text-xs font-semibold text-[#6E4F3A]"
+                    >
+                      {t.communitiesPage.joinButton}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <PaginationControls
+            page={pagedCommunities.pagination.page}
+            totalPages={pagedCommunities.pagination.totalPages}
+            totalItems={pagedCommunities.pagination.totalItems}
+            pageSize={pagedCommunities.pagination.pageSize}
+            onPageChange={(next) => {
+              setPage(next);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
         </div>
       )}
 
@@ -320,17 +357,62 @@ export default function CommunitiesPage() {
               className="w-full rounded-lg border border-[#BFB297] bg-[#F5F0E4] p-3 text-sm"
             />
           </div>
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-lg border border-[#D8CEB8] bg-[#EFE9DA] p-3">
-            <input
-              type="checkbox"
-              checked={newIsPublic}
-              onChange={(e) => setNewIsPublic(e.target.checked)}
-              className="h-4 w-4 accent-[#3E5C45]"
-            />
-            <span className="text-sm text-[#2A231C]">
-              Comunidade aberta para busca (além do código de convite)
-            </span>
-          </label>
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-semibold text-[#2A231C]">
+              {t.communitiesPage.visibilityLabel}
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label
+                className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border p-3 ${
+                  newIsPublic
+                    ? "border-[#3E5C45] bg-[#E3ECE4]"
+                    : "border-[#D8CEB8] bg-[#EFE9DA]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="community-visibility"
+                  checked={newIsPublic}
+                  onChange={() => setNewIsPublic(true)}
+                  className="mt-1 h-4 w-4 accent-[#3E5C45]"
+                />
+                <div>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-[#2A231C]">
+                    <Globe className="h-3.5 w-3.5 text-[#3E5C45]" aria-hidden="true" />
+                    {t.communitiesPage.publicLabel}
+                  </span>
+                  <p className="mt-0.5 text-xs text-[#5C5145]">
+                    {t.communitiesPage.publicOptionDesc}
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border p-3 ${
+                  !newIsPublic
+                    ? "border-[#6E4F3A] bg-[#F5E6DB]"
+                    : "border-[#D8CEB8] bg-[#EFE9DA]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="community-visibility"
+                  checked={!newIsPublic}
+                  onChange={() => setNewIsPublic(false)}
+                  className="mt-1 h-4 w-4 accent-[#6E4F3A]"
+                />
+                <div>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-[#2A231C]">
+                    <Lock className="h-3.5 w-3.5 text-[#6E4F3A]" aria-hidden="true" />
+                    {t.communitiesPage.privateLabel}
+                  </span>
+                  <p className="mt-0.5 text-xs text-[#5C5145]">
+                    {t.communitiesPage.privateOptionDesc}
+                  </p>
+                </div>
+              </label>
+            </div>
+          </fieldset>
           <div className="flex justify-end gap-2">
             <button
               type="button"

@@ -91,9 +91,7 @@ export class ManageCommunitiesUseCase {
   }
 
   async listCommunities(userId: string | null): Promise<CommunitySummary[]> {
-    const list = userId
-      ? await this.communityRepo.findPublicOrMemberCommunities(userId)
-      : await this.communityRepo.findPublicOrMemberCommunities("");
+    const list = await this.communityRepo.findPublicOrMemberCommunities(userId);
 
     const organizerIds = Array.from(new Set(list.map((c) => c.organizerId)));
     const organizers = await this.userRepo.findByIds(organizerIds);
@@ -109,14 +107,16 @@ export class ManageCommunitiesUseCase {
         const isMember = userId
           ? members.some((m) => m.userId === userId)
           : false;
+        const isOrganizer = Boolean(userId && c.organizerId === userId);
         return {
           ...c,
+          inviteCode: c.isPublic || isOrganizer ? c.inviteCode : "",
           organizerName: orgNameMap.get(c.organizerId) ?? "Organizador",
           membersCount: members.length,
           postsCount: posts.length,
           plansCount: sharedPlans.length,
           isMember,
-          isOrganizer: Boolean(userId && c.organizerId === userId),
+          isOrganizer,
         };
       }),
     );
@@ -200,7 +200,10 @@ export class ManageCommunitiesUseCase {
     }
 
     return {
-      community,
+      community: {
+        ...community,
+        inviteCode: community.isPublic || isOrganizer ? community.inviteCode : "",
+      },
       organizerName: organizer?.displayName ?? "Organizador",
       membersCount: members.length,
       isMember,
@@ -250,6 +253,29 @@ export class ManageCommunitiesUseCase {
   async deleteCommunity(communityId: string, userId: string): Promise<void> {
     await this.assertCommunityOrganizer(communityId, userId);
     await this.communityRepo.delete(communityId);
+  }
+
+  async updateCommunity(
+    communityId: string,
+    userId: string,
+    input: {
+      name?: string;
+      description?: string;
+      isPublic?: boolean;
+      regenerateInviteCode?: boolean;
+    },
+  ): Promise<Community> {
+    await this.assertCommunityOrganizer(communityId, userId);
+    return this.communityRepo.update(communityId, {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description.trim() }
+        : {}),
+      ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
+      ...(input.regenerateInviteCode
+        ? { inviteCode: this.generateInviteCode() }
+        : {}),
+    });
   }
 
   async createPost(

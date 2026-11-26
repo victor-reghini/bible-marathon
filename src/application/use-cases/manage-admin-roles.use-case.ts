@@ -1,6 +1,11 @@
 import { ADMIN_EMAIL, type UserProfile } from "@/domain/entities/user";
 import { DomainError } from "@/domain/errors/domain-error";
 import type { UserRepository } from "@/domain/repositories/user.repository";
+import {
+  buildPaginationMeta,
+  normalizePagination,
+  type PaginationMeta,
+} from "@/domain/value-objects/pagination";
 
 export class ManageAdminRolesUseCase {
   constructor(private readonly userRepo: UserRepository) {}
@@ -20,9 +25,32 @@ export class ManageAdminRolesUseCase {
     return requester;
   }
 
-  async listUsers(requesterId: string, search?: string): Promise<UserProfile[]> {
+  async listUsers(
+    requesterId: string,
+    options?: { search?: string; page?: number; pageSize?: number },
+  ): Promise<{ users: UserProfile[]; pagination: PaginationMeta }> {
     await this.assertAdmin(requesterId);
-    return this.userRepo.findAll(search);
+    const { page, pageSize } = normalizePagination(
+      options?.page,
+      options?.pageSize,
+      15,
+      50,
+    );
+    const initial = await this.userRepo.findPaginated({
+      search: options?.search,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    });
+    const pagination = buildPaginationMeta(initial.total, page, pageSize);
+    if (pagination.page !== page && initial.total > 0) {
+      const clamped = await this.userRepo.findPaginated({
+        search: options?.search,
+        limit: pagination.pageSize,
+        offset: (pagination.page - 1) * pagination.pageSize,
+      });
+      return { users: clamped.users, pagination };
+    }
+    return { users: initial.users, pagination };
   }
 
   async setUserRole(

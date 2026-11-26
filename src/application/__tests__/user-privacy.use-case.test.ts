@@ -27,6 +27,7 @@ function createMocks() {
     })),
     findByIds: vi.fn(async () => []),
     findAll: vi.fn(async () => []),
+    findPaginated: vi.fn(async () => ({ users: [], total: 0 })),
     upsert: vi.fn(),
     updateProfile: vi.fn(async (id, data) => {
       calls.push("user.updateProfile");
@@ -52,6 +53,7 @@ function createMocks() {
   const logRepo: ReadingLogRepository = {
     findById: vi.fn(),
     findByUserId: vi.fn(async () => []),
+    countByUserId: vi.fn(async () => 0),
     findByUserIds: vi.fn(async () => []),
     findByEnrollmentId: vi.fn(),
     findByEnrollmentAndItem: vi.fn(),

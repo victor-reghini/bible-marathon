@@ -20,7 +20,7 @@ export interface CommunityPlanLinkRow {
 export interface CommunityRepository {
   findById(id: string): Promise<Community | null>;
   findByInviteCode(inviteCode: string): Promise<Community | null>;
-  findPublicOrMemberCommunities(userId: string): Promise<Community[]>;
+  findPublicOrMemberCommunities(userId: string | null): Promise<Community[]>;
   findByOrganizer(organizerId: string): Promise<Community[]>;
   create(input: {
     organizerId: string;
@@ -29,6 +29,15 @@ export interface CommunityRepository {
     isPublic: boolean;
     inviteCode: string;
   }): Promise<Community>;
+  update(
+    id: string,
+    input: {
+      name?: string;
+      description?: string;
+      isPublic?: boolean;
+      inviteCode?: string;
+    },
+  ): Promise<Community>;
   delete(id: string): Promise<void>;
 
   findMembers(communityId: string): Promise<CommunityMember[]>;

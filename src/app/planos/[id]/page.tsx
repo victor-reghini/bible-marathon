@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } f
 import type { BibleTranslation } from "@/domain/entities/bible";
 import type { MoodType } from "@/domain/entities/reading-log";
 import type { PlanItem, ReadingPlan } from "@/domain/entities/reading-plan";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import type { EnrollmentDetailDto } from "@/application/use-cases/manage-enrollments.use-case";
 import { AppShell } from "@/presentation/components/app-shell";
 import {
@@ -18,6 +19,7 @@ import {
   LoadingPaper,
   ModalDialog,
   MoodSelector,
+  PaginationControls,
   ProgressBar,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
@@ -51,6 +53,7 @@ function PlanDetailContent() {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "done">("all");
+  const [page, setPage] = useState(1);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [showRecalcModal, setShowRecalcModal] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
@@ -222,48 +225,110 @@ function PlanDetailContent() {
     return enrollmentDetail.items;
   }, [enrollmentDetail, filterStatus]);
 
-  // Group items visually by Day when items share dayNumber
+  // Group all items visually by Day (chunking undated items into pages of 20 so huge flexible plans never freeze)
   const groupedEnrollmentItems = useMemo(() => {
-    const sliced = visibleEnrollmentItems.slice(0, 250);
-    const groups = new Map<
-      string,
-      { key: string; dayNumber: number | null; scheduledDate: string | null; items: typeof sliced }
-    >();
-    for (const item of sliced) {
-      const key = item.dayNumber != null ? `day-${item.dayNumber}` : "flexible";
-      let group = groups.get(key);
-      if (!group) {
-        group = {
-          key,
-          dayNumber: item.dayNumber,
-          scheduledDate: item.scheduledDate,
-          items: [],
-        };
-        groups.set(key, group);
+    const groups: Array<{
+      key: string;
+      dayNumber: number | null;
+      scheduledDate: string | null;
+      items: typeof visibleEnrollmentItems;
+    }> = [];
+    const byDay = new Map<number, typeof visibleEnrollmentItems>();
+    const flexibleItems: typeof visibleEnrollmentItems = [];
+
+    for (const item of visibleEnrollmentItems) {
+      if (item.dayNumber != null) {
+        const arr = byDay.get(item.dayNumber) ?? [];
+        arr.push(item);
+        byDay.set(item.dayNumber, arr);
+      } else {
+        flexibleItems.push(item);
       }
-      group.items.push(item);
     }
-    return Array.from(groups.values());
+
+    for (const [dayNum, dayItems] of byDay.entries()) {
+      groups.push({
+        key: `day-${dayNum}`,
+        dayNumber: dayNum,
+        scheduledDate: dayItems[0]?.scheduledDate ?? null,
+        items: dayItems,
+      });
+    }
+
+    for (let i = 0; i < flexibleItems.length; i += 20) {
+      groups.push({
+        key: `flexible-${i}`,
+        dayNumber: null,
+        scheduledDate: null,
+        items: flexibleItems.slice(i, i + 20),
+      });
+    }
+
+    return groups;
   }, [visibleEnrollmentItems]);
 
   const groupedTemplateItems = useMemo(() => {
     if (!planDetail) return [];
-    const sliced = planDetail.items.slice(0, 250);
-    const groups = new Map<
-      string,
-      { key: string; dayNumber: number | null; items: PlanItem[] }
-    >();
-    for (const item of sliced) {
-      const key = item.dayNumber != null ? `day-${item.dayNumber}` : "flexible";
-      let group = groups.get(key);
-      if (!group) {
-        group = { key, dayNumber: item.dayNumber, items: [] };
-        groups.set(key, group);
+    const groups: Array<{
+      key: string;
+      dayNumber: number | null;
+      items: PlanItem[];
+    }> = [];
+    const byDay = new Map<number, PlanItem[]>();
+    const flexibleItems: PlanItem[] = [];
+
+    for (const item of planDetail.items) {
+      if (item.dayNumber != null) {
+        const arr = byDay.get(item.dayNumber) ?? [];
+        arr.push(item);
+        byDay.set(item.dayNumber, arr);
+      } else {
+        flexibleItems.push(item);
       }
-      group.items.push(item);
     }
-    return Array.from(groups.values());
+
+    for (const [dayNum, dayItems] of byDay.entries()) {
+      groups.push({
+        key: `day-${dayNum}`,
+        dayNumber: dayNum,
+        items: dayItems,
+      });
+    }
+
+    for (let i = 0; i < flexibleItems.length; i += 20) {
+      groups.push({
+        key: `flexible-${i}`,
+        dayNumber: null,
+        items: flexibleItems.slice(i, i + 20),
+      });
+    }
+
+    return groups;
   }, [planDetail]);
+
+  const groupsPerPage = planDetail?.plan.isDated ? 12 : 1;
+  const pagedEnrollmentGroups = useMemo(
+    () => paginateArray(groupedEnrollmentItems, page, groupsPerPage),
+    [groupedEnrollmentItems, page, groupsPerPage],
+  );
+  const pagedTemplateGroups = useMemo(
+    () => paginateArray(groupedTemplateItems, page, groupsPerPage),
+    [groupedTemplateItems, page, groupsPerPage],
+  );
+
+  const hasPendingItems = useMemo(
+    () => Boolean(enrollmentDetail?.items.some((i) => !i.isCompleted)),
+    [enrollmentDetail],
+  );
+
+  const handleJumpToFirstPending = () => {
+    const idx = groupedEnrollmentItems.findIndex((g) =>
+      g.items.some((i) => !i.isCompleted),
+    );
+    if (idx >= 0) {
+      setPage(Math.floor(idx / groupsPerPage) + 1);
+    }
+  };
 
   const isOwner = Boolean(user && planDetail && planDetail.plan.ownerId === user.uid);
 
@@ -405,32 +470,64 @@ function PlanDetailContent() {
 
           {/* Filter controls when enrolled */}
           {enrollmentDetail && (
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: "all" as const, label: t.common.steps },
-                { id: "pending" as const, label: "Pendentes" },
-                { id: "done" as const, label: t.statuses.completed },
-              ].map((f) => (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: "all" as const, label: t.common.steps },
+                  { id: "pending" as const, label: "Pendentes" },
+                  { id: "done" as const, label: t.statuses.completed },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setFilterStatus(f.id);
+                      setPage(1);
+                    }}
+                    className={`min-h-[44px] rounded-lg px-4 text-xs font-semibold ${
+                      filterStatus === f.id
+                        ? "bg-[#3E5C45] text-[#FAF7EE]"
+                        : "border border-[#D8CEB8] bg-[#FAF7EE] text-[#2A231C]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              {filterStatus === "all" && hasPendingItems && (
                 <button
-                  key={f.id}
                   type="button"
-                  onClick={() => setFilterStatus(f.id)}
-                  className={`min-h-[44px] rounded-lg px-4 text-xs font-semibold ${
-                    filterStatus === f.id
-                      ? "bg-[#3E5C45] text-[#FAF7EE]"
-                      : "border border-[#D8CEB8] bg-[#FAF7EE] text-[#2A231C]"
-                  }`}
+                  onClick={handleJumpToFirstPending}
+                  className="min-h-[44px] rounded-lg border border-[#6E4F3A] bg-[#EFE9DA] px-4 text-xs font-semibold text-[#6E4F3A] hover:bg-[#E2D9C5]"
                 >
-                  {f.label}
+                  {t.plansPage.jumpToPending}
                 </button>
-              ))}
+              )}
             </div>
+          )}
+
+          {enrollmentDetail ? (
+            <PaginationControls
+              page={pagedEnrollmentGroups.pagination.page}
+              totalPages={pagedEnrollmentGroups.pagination.totalPages}
+              totalItems={pagedEnrollmentGroups.pagination.totalItems}
+              pageSize={pagedEnrollmentGroups.pagination.pageSize}
+              onPageChange={setPage}
+            />
+          ) : (
+            <PaginationControls
+              page={pagedTemplateGroups.pagination.page}
+              totalPages={pagedTemplateGroups.pagination.totalPages}
+              totalItems={pagedTemplateGroups.pagination.totalItems}
+              pageSize={pagedTemplateGroups.pagination.pageSize}
+              onPageChange={setPage}
+            />
           )}
 
           {/* Items list grouped visually by day */}
           <div className="space-y-3">
             {enrollmentDetail
-              ? groupedEnrollmentItems.map((group) => (
+              ? pagedEnrollmentGroups.items.map((group) => (
                   <section
                     key={group.key}
                     className="rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-4 space-y-2.5"
@@ -501,7 +598,7 @@ function PlanDetailContent() {
                     </div>
                   </section>
                 ))
-              : groupedTemplateItems.map((group) => (
+              : pagedTemplateGroups.items.map((group) => (
                   <section
                     key={group.key}
                     className="rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-4 space-y-2"
@@ -529,6 +626,30 @@ function PlanDetailContent() {
                   </section>
                 ))}
           </div>
+
+          {enrollmentDetail ? (
+            <PaginationControls
+              page={pagedEnrollmentGroups.pagination.page}
+              totalPages={pagedEnrollmentGroups.pagination.totalPages}
+              totalItems={pagedEnrollmentGroups.pagination.totalItems}
+              pageSize={pagedEnrollmentGroups.pagination.pageSize}
+              onPageChange={(next) => {
+                setPage(next);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          ) : (
+            <PaginationControls
+              page={pagedTemplateGroups.pagination.page}
+              totalPages={pagedTemplateGroups.pagination.totalPages}
+              totalItems={pagedTemplateGroups.pagination.totalItems}
+              pageSize={pagedTemplateGroups.pagination.pageSize}
+              onPageChange={(next) => {
+                setPage(next);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
         </div>
       )}
 

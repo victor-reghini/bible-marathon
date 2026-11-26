@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { BibleTranslation, CanonType } from "@/domain/entities/bible";
 import type { MoodType } from "@/domain/entities/reading-log";
 import type { TranslationProgressSummary } from "@/domain/value-objects/metrics";
+import {
+  paginateArray,
+  type PaginationMeta,
+} from "@/domain/value-objects/pagination";
 import type { EnrichedReadingLogItem } from "@/application/use-cases/get-reading-history.use-case";
 import { AppShell } from "@/presentation/components/app-shell";
 import { TranslationSelect } from "@/presentation/components/translation-select";
@@ -15,6 +19,7 @@ import {
   LoadingPaper,
   ModalDialog,
   MoodSelector,
+  PaginationControls,
   ProgressBar,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
@@ -29,6 +34,9 @@ function DiaryAndTranslationsContent() {
 
   const [tab, setTab] = useState<"historico" | "traducoes">(initialTab);
   const [logs, setLogs] = useState<EnrichedReadingLogItem[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
+  const [translationsPage, setTranslationsPage] = useState(1);
   const [translationDetails, setTranslationDetails] = useState<
     TranslationProgressSummary[]
   >([]);
@@ -65,12 +73,15 @@ function DiaryAndTranslationsContent() {
     setError(null);
     try {
       const qs = new URLSearchParams();
+      qs.set("page", String(page));
+      qs.set("pageSize", "15");
       if (filterTranslationId) qs.set("translationId", filterTranslationId);
       if (filterMood) qs.set("mood", filterMood);
 
       const [histRes, trRes] = await Promise.all([
         apiFetch<{
           logs: EnrichedReadingLogItem[];
+          pagination: PaginationMeta;
           translationDetails: TranslationProgressSummary[];
         }>(`/api/readings?${qs.toString()}`),
         apiFetch<{ translations: BibleTranslation[]; favoriteIds: string[] }>(
@@ -78,6 +89,10 @@ function DiaryAndTranslationsContent() {
         ),
       ]);
       setLogs(histRes.logs);
+      setPagination(histRes.pagination);
+      if (histRes.pagination && histRes.pagination.page !== page) {
+        setPage(histRes.pagination.page);
+      }
       setTranslationDetails(histRes.translationDetails);
       setAllTranslations(trRes.translations);
       setFavoriteIds(trRes.favoriteIds ?? []);
@@ -86,7 +101,12 @@ function DiaryAndTranslationsContent() {
     } finally {
       setLoading(false);
     }
-  }, [user, filterTranslationId, filterMood]);
+  }, [user, filterTranslationId, filterMood, page]);
+
+  const pagedTranslations = useMemo(
+    () => paginateArray(translationDetails, translationsPage, 6),
+    [translationDetails, translationsPage],
+  );
 
   useEffect(() => {
     if (!authLoading) {
@@ -214,7 +234,7 @@ function DiaryAndTranslationsContent() {
                     : "border border-[#D8CEB8] bg-[#FAF7EE] text-[#2A231C]"
                 }`}
               >
-                {t.nav.diary} ({logs.length})
+                {t.nav.diary} ({pagination?.totalItems ?? logs.length})
               </button>
               <button
                 type="button"
@@ -263,7 +283,10 @@ function DiaryAndTranslationsContent() {
                     translations={allTranslations}
                     favoriteIds={favoriteIds}
                     value={filterTranslationId}
-                    onChange={setFilterTranslationId}
+                    onChange={(val) => {
+                      setFilterTranslationId(val);
+                      setPage(1);
+                    }}
                     includeEmptyOption
                     emptyLabel={t.common.allTranslations}
                     className="min-h-[44px] w-full rounded-lg border border-[#BFB297] bg-[#FAF7EE] px-3 text-sm"
@@ -279,7 +302,10 @@ function DiaryAndTranslationsContent() {
                   <select
                     id="hist-mood"
                     value={filterMood}
-                    onChange={(e) => setFilterMood(e.target.value)}
+                    onChange={(e) => {
+                      setFilterMood(e.target.value);
+                      setPage(1);
+                    }}
                     className="min-h-[44px] w-full rounded-lg border border-[#BFB297] bg-[#FAF7EE] px-3 text-sm"
                   >
                     <option value="">Todos</option>
@@ -361,6 +387,19 @@ function DiaryAndTranslationsContent() {
                       </div>
                     </article>
                   ))}
+
+                  {pagination && (
+                    <PaginationControls
+                      page={pagination.page}
+                      totalPages={pagination.totalPages}
+                      totalItems={pagination.totalItems}
+                      pageSize={pagination.pageSize}
+                      onPageChange={(next) => {
+                        setPage(next);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -371,7 +410,7 @@ function DiaryAndTranslationsContent() {
             />
           ) : (
             <div className="space-y-4">
-              {translationDetails.map((tr) => {
+              {pagedTranslations.items.map((tr) => {
                 const expanded = expandedTranslationId === tr.translationId;
                 const isFav = favoriteIds.includes(tr.translationId);
                 return (
@@ -480,6 +519,17 @@ function DiaryAndTranslationsContent() {
                   </article>
                 );
               })}
+
+              <PaginationControls
+                page={pagedTranslations.pagination.page}
+                totalPages={pagedTranslations.pagination.totalPages}
+                totalItems={pagedTranslations.pagination.totalItems}
+                pageSize={pagedTranslations.pagination.pageSize}
+                onPageChange={(next) => {
+                  setTranslationsPage(next);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
             </div>
           )}
         </div>

@@ -10,6 +10,11 @@ import type {
   CompletedPlanInTranslation,
   TranslationProgressSummary,
 } from "@/domain/value-objects/metrics";
+import {
+  buildPaginationMeta,
+  normalizePagination,
+  type PaginationMeta,
+} from "@/domain/value-objects/pagination";
 
 export interface EnrichedReadingLogItem {
   id: string;
@@ -46,15 +51,38 @@ export class GetReadingHistoryUseCase {
       translationId?: string;
       mood?: MoodType;
       bookId?: string;
+      page?: number;
+      pageSize?: number;
     },
   ): Promise<{
     logs: EnrichedReadingLogItem[];
+    pagination: PaginationMeta;
     translationDetails: TranslationProgressSummary[];
   }> {
+    const { page, pageSize } = normalizePagination(
+      filter?.page,
+      filter?.pageSize,
+      15,
+      50,
+    );
+    const repoFilter = {
+      translationId: filter?.translationId,
+      mood: filter?.mood,
+      bookId: filter?.bookId,
+    };
+
+    const totalItems = await this.logRepo.countByUserId(userId, repoFilter);
+    const pagination = buildPaginationMeta(totalItems, page, pageSize);
+    const clampedOffset = (pagination.page - 1) * pagination.pageSize;
+
     const [allLogs, filteredLogs, books, translations, enrollments] =
       await Promise.all([
         this.logRepo.findByUserId(userId),
-        this.logRepo.findByUserId(userId, filter),
+        this.logRepo.findByUserId(userId, {
+          ...repoFilter,
+          limit: pagination.pageSize,
+          offset: clampedOffset,
+        }),
         this.bibleRepo.findAllBooks(),
         this.bibleRepo.findAllTranslationsForUser(userId),
         this.enrollmentRepo.findByUserId(userId),
@@ -144,6 +172,6 @@ export class GetReadingHistoryUseCase {
 
     translationDetails.sort((a, b) => b.percentage - a.percentage);
 
-    return { logs, translationDetails };
+    return { logs, pagination, translationDetails };
   }
 }

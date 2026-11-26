@@ -7,11 +7,14 @@ export async function GET(request: Request) {
     const user = await requireAuth(request);
     const url = new URL(request.url);
     const search = url.searchParams.get("search") || undefined;
-    const users = await container.manageAdminRolesUseCase.listUsers(
-      user.uid,
+    const pageParam = url.searchParams.get("page");
+    const pageSizeParam = url.searchParams.get("pageSize");
+    const result = await container.manageAdminRolesUseCase.listUsers(user.uid, {
       search,
-    );
-    return NextResponse.json({ users });
+      page: pageParam ? Number(pageParam) : undefined,
+      pageSize: pageSizeParam ? Number(pageSizeParam) : undefined,
+    });
+    return NextResponse.json(result);
   } catch (err) {
     return handleApiError(err);
   }

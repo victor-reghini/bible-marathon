@@ -125,6 +125,13 @@ export const CreateCommunitySchema = z.object({
   isPublic: z.boolean().optional().default(true),
 });
 
+export const UpdateCommunitySchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  description: z.string().trim().max(500).optional(),
+  isPublic: z.boolean().optional(),
+  regenerateInviteCode: z.boolean().optional(),
+});
+
 export const JoinByCodeSchema = z.object({
   inviteCode: z.string().trim().min(4).max(20),
 });

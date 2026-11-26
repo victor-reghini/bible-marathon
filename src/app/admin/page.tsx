@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ADMIN_EMAIL, type UserProfile } from "@/domain/entities/user";
+import type { PaginationMeta } from "@/domain/value-objects/pagination";
 import { AppShell } from "@/presentation/components/app-shell";
 import {
   EmptyPaperState,
   ErrorBanner,
   LoadingPaper,
+  PaginationControls,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
 import { useI18n } from "@/presentation/i18n/i18n-context";
@@ -16,7 +18,10 @@ export default function AdminPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const { t } = useI18n();
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -25,7 +30,7 @@ export default function AdminPage() {
     profile?.role === "admin" || user?.email?.toLowerCase() === ADMIN_EMAIL;
 
   const loadUsers = useCallback(
-    async (query = "") => {
+    async (query: string, targetPage: number) => {
       if (!user || !isAdmin) {
         setLoading(false);
         return;
@@ -33,9 +38,20 @@ export default function AdminPage() {
       setLoading(true);
       setError(null);
       try {
-        const qs = query.trim() ? `?search=${encodeURIComponent(query.trim())}` : "";
-        const res = await apiFetch<{ users: UserProfile[] }>(`/api/admin/users${qs}`);
+        const qs = new URLSearchParams();
+        qs.set("page", String(targetPage));
+        qs.set("pageSize", "15");
+        if (query.trim()) qs.set("search", query.trim());
+
+        const res = await apiFetch<{
+          users: UserProfile[];
+          pagination: PaginationMeta;
+        }>(`/api/admin/users?${qs.toString()}`);
         setUsers(res.users);
+        setPagination(res.pagination);
+        if (res.pagination && res.pagination.page !== targetPage) {
+          setPage(res.pagination.page);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Erro ao carregar usuários.");
       } finally {
@@ -47,13 +63,14 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!authLoading) {
-      loadUsers();
+      loadUsers(appliedSearch, page);
     }
-  }, [authLoading, loadUsers]);
+  }, [authLoading, loadUsers, appliedSearch, page]);
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
-    loadUsers(search);
+    setPage(1);
+    setAppliedSearch(search);
   };
 
   const handleRoleToggle = async (target: UserProfile) => {
@@ -89,7 +106,12 @@ export default function AdminPage() {
         />
       ) : (
         <div className="space-y-5">
-          {error && <ErrorBanner message={error} onRetry={() => loadUsers(search)} />}
+          {error && (
+            <ErrorBanner
+              message={error}
+              onRetry={() => loadUsers(appliedSearch, page)}
+            />
+          )}
 
           <form onSubmit={handleSearch} className="flex flex-wrap gap-2">
             <input
@@ -153,6 +175,19 @@ export default function AdminPage() {
               );
             })}
           </div>
+
+          {pagination && (
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              pageSize={pagination.pageSize}
+              onPageChange={(next) => {
+                setPage(next);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
         </div>
       )}
     </AppShell>

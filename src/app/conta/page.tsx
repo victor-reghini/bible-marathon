@@ -18,12 +18,14 @@ import {
   translateFirebaseError,
   updateFirebaseDisplayName,
 } from "@/infrastructure/auth/firebase-client";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import { AppShell } from "@/presentation/components/app-shell";
 import { TranslationSelect } from "@/presentation/components/translation-select";
 import {
   EmptyPaperState,
   LoadingPaper,
   ModalDialog,
+  PaginationControls,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
 import { LOCALE_LABELS } from "@/presentation/i18n/dictionaries";
@@ -40,6 +42,7 @@ export default function AccountPage() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [favLangFilter, setFavLangFilter] = useState<string>("all");
   const [favSearch, setFavSearch] = useState("");
+  const [favPage, setFavPage] = useState(1);
   const [togglingFavId, setTogglingFavId] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState("");
@@ -123,6 +126,11 @@ export default function AccountPage() {
       return true;
     });
   }, [translations, favLangFilter, favSearch]);
+
+  const pagedTranslationsForFav = useMemo(
+    () => paginateArray(filteredTranslationsForFav, favPage, 12),
+    [filteredTranslationsForFav, favPage],
+  );
 
   const handleToggleFavorite = async (translationId: string) => {
     setTogglingFavId(translationId);
@@ -594,14 +602,20 @@ export default function AccountPage() {
                 <input
                   type="search"
                   value={favSearch}
-                  onChange={(e) => setFavSearch(e.target.value)}
+                  onChange={(e) => {
+                    setFavSearch(e.target.value);
+                    setFavPage(1);
+                  }}
                   placeholder={`${t.common.search}...`}
                   className="min-h-[44px] rounded-lg border border-[#BFB297] bg-[#F5F0E4] px-3 text-sm"
                 />
                 <select
                   aria-label={t.accountPage.filterByLang}
                   value={favLangFilter}
-                  onChange={(e) => setFavLangFilter(e.target.value)}
+                  onChange={(e) => {
+                    setFavLangFilter(e.target.value);
+                    setFavPage(1);
+                  }}
                   className="min-h-[44px] rounded-lg border border-[#BFB297] bg-[#F5F0E4] px-3 text-sm"
                 >
                   <option value="all">{t.accountPage.allLanguages}</option>
@@ -614,8 +628,8 @@ export default function AccountPage() {
               </div>
             </div>
 
-            <div className="mt-4 grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-              {filteredTranslationsForFav.map((tr) => {
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {pagedTranslationsForFav.items.map((tr) => {
                 const isFav = favoriteIds.includes(tr.id);
                 return (
                   <button
@@ -644,6 +658,15 @@ export default function AccountPage() {
                   </button>
                 );
               })}
+            </div>
+            <div className="mt-4">
+              <PaginationControls
+                page={pagedTranslationsForFav.pagination.page}
+                totalPages={pagedTranslationsForFav.pagination.totalPages}
+                totalItems={pagedTranslationsForFav.pagination.totalItems}
+                pageSize={pagedTranslationsForFav.pagination.pageSize}
+                onPageChange={setFavPage}
+              />
             </div>
           </section>
 

@@ -1,14 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import { SyncUserUseCase } from "@/application/use-cases/sync-user.use-case";
+import { ManageCommunitiesUseCase } from "@/application/use-cases/manage-communities.use-case";
 import type { BibleBook } from "@/domain/entities/bible";
+import type { Community } from "@/domain/entities/community";
 import type { PlanEnrollment } from "@/domain/entities/enrollment";
 import type { ReadingLog } from "@/domain/entities/reading-log";
 import type { PlanItem, ReadingPlan } from "@/domain/entities/reading-plan";
 import { ADMIN_EMAIL, type UserProfile } from "@/domain/entities/user";
 import type { BibleRepository } from "@/domain/repositories/bible.repository";
+import type { CommunityRepository } from "@/domain/repositories/community.repository";
+import type { EnrollmentRepository } from "@/domain/repositories/enrollment.repository";
+import type { ReadingLogRepository } from "@/domain/repositories/reading-log.repository";
+import type { ReadingPlanRepository } from "@/domain/repositories/reading-plan.repository";
 import type { UserRepository } from "@/domain/repositories/user.repository";
 import { CommunityMetricsService } from "@/domain/services/community-metrics.service";
 import { PlanScheduleService } from "@/domain/services/plan-schedule.service";
+import {
+  normalizePagination,
+  paginateArray,
+} from "@/domain/value-objects/pagination";
 import { BIBLE_BOOKS_SEED } from "@/infrastructure/database/bible-data";
 
 describe("SyncUserUseCase (profile persistence & admin role)", () => {
@@ -30,6 +40,7 @@ describe("SyncUserUseCase (profile persistence & admin role)", () => {
       findById: vi.fn(async () => savedUser),
       findByIds: vi.fn(async () => (savedUser ? [savedUser] : [])),
       findAll: vi.fn(async () => []),
+      findPaginated: vi.fn(async () => ({ users: [], total: 0 })),
       upsert: vi.fn(async (input) => {
         const next: UserProfile = {
           ...(savedUser as UserProfile),
@@ -221,5 +232,226 @@ describe("CommunityMetricsService", () => {
     expect(result.perseverancePercentage).toBe(50);
     expect(result.planCompletionRate).toBe(50);
     expect(result.completedEnrollmentsCount).toBe(1);
+  });
+});
+
+describe("Pagination helper (paginateArray & normalizePagination)", () => {
+  it("handles empty arrays and clamps out-of-range page and pageSize values", () => {
+    const empty = paginateArray([], 3, 10);
+    expect(empty.items).toEqual([]);
+    expect(empty.pagination).toEqual({
+      page: 1,
+      pageSize: 10,
+      totalItems: 0,
+      totalPages: 1,
+      hasPrevious: false,
+      hasNext: false,
+    });
+
+    expect(normalizePagination(Number.NaN, 200, 15, 50)).toEqual({
+      page: 1,
+      pageSize: 50,
+      offset: 0,
+    });
+    expect(normalizePagination(-2, 0, 15, 50)).toEqual({
+      page: 1,
+      pageSize: 15,
+      offset: 0,
+    });
+  });
+
+  it("slices exact pages cleanly and clamps page above totalPages", () => {
+    const items = Array.from({ length: 25 }, (_, i) => i + 1);
+
+    const p2 = paginateArray(items, 2, 10);
+    expect(p2.items).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(p2.pagination).toEqual({
+      page: 2,
+      pageSize: 10,
+      totalItems: 25,
+      totalPages: 3,
+      hasPrevious: true,
+      hasNext: true,
+    });
+
+    const clamped = paginateArray(items, 99, 10);
+    expect(clamped.items).toEqual([21, 22, 23, 24, 25]);
+    expect(clamped.pagination.page).toBe(3);
+    expect(clamped.pagination.hasPrevious).toBe(true);
+    expect(clamped.pagination.hasNext).toBe(false);
+  });
+});
+
+describe("ManageCommunitiesUseCase (public & private communities)", () => {
+  function setupCommunitiesTest() {
+    const communitiesStore = new Map<string, Community>([
+      [
+        "comm-public",
+        {
+          id: "comm-public",
+          organizerId: "org-1",
+          name: "Comunidade Pública",
+          description: "Aberta",
+          isPublic: true,
+          inviteCode: "PUB12345",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+      [
+        "comm-private",
+        {
+          id: "comm-private",
+          organizerId: "org-1",
+          name: "Grupo Fechado",
+          description: "Privado",
+          isPublic: false,
+          inviteCode: "PRIV9999",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    ]);
+
+    const memberships = new Set<string>(["comm-private:member-1"]);
+
+    const communityRepo: CommunityRepository = {
+      findById: vi.fn(async (id) => communitiesStore.get(id) ?? null),
+      findByInviteCode: vi.fn(async (code) => {
+        const target = code.trim().toUpperCase();
+        return (
+          Array.from(communitiesStore.values()).find(
+            (c) => c.inviteCode === target,
+          ) ?? null
+        );
+      }),
+      findPublicOrMemberCommunities: vi.fn(async (userId) =>
+        Array.from(communitiesStore.values()).filter(
+          (c) =>
+            c.isPublic ||
+            (userId !== null &&
+              (c.organizerId === userId || memberships.has(`${c.id}:${userId}`))),
+        ),
+      ),
+      findByOrganizer: vi.fn(async () => []),
+      create: vi.fn(),
+      update: vi.fn(async (id, input) => {
+        const current = communitiesStore.get(id) as Community;
+        const updated: Community = {
+          ...current,
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+          ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
+          ...(input.inviteCode !== undefined
+            ? { inviteCode: input.inviteCode.toUpperCase() }
+            : {}),
+          updatedAt: new Date(),
+        };
+        communitiesStore.set(id, updated);
+        return updated;
+      }),
+      delete: vi.fn(),
+      findMembers: vi.fn(async () => []),
+      isMember: vi.fn(async (cid, uid) => memberships.has(`${cid}:${uid}`)),
+      addMember: vi.fn(async (cid, uid) => {
+        memberships.add(`${cid}:${uid}`);
+      }),
+      removeMember: vi.fn(),
+      removeUserFromAllCommunities: vi.fn(),
+      findPosts: vi.fn(async () => []),
+      findPostById: vi.fn(async () => null),
+      createPost: vi.fn(),
+      deletePost: vi.fn(),
+      findPostLikes: vi.fn(async () => []),
+      togglePostLike: vi.fn(),
+      findSharedPlans: vi.fn(async () => []),
+      sharePlan: vi.fn(),
+      unsharePlan: vi.fn(),
+    };
+
+    const userRepo = {
+      findById: vi.fn(async (id: string) => ({
+        id,
+        email: `${id}@example.com`,
+        displayName: id,
+        role: id === "org-1" ? ("organizer" as const) : ("member" as const),
+        preferredLanguage: "pt" as const,
+        defaultTranslationId: null,
+        termsAcceptedAt: null,
+        privacyAcceptedAt: null,
+        consentVersion: null,
+        createdAt: new Date(),
+      })),
+      findByIds: vi.fn(async () => []),
+    } as unknown as UserRepository;
+
+    const planRepo = {
+      findByIds: vi.fn(async () => []),
+    } as unknown as ReadingPlanRepository;
+
+    const enrollmentRepo = {
+      findByUserId: vi.fn(async () => []),
+    } as unknown as EnrollmentRepository;
+
+    const logRepo = {} as unknown as ReadingLogRepository;
+
+    const useCase = new ManageCommunitiesUseCase(
+      communityRepo,
+      userRepo,
+      planRepo,
+      enrollmentRepo,
+      logRepo,
+    );
+
+    return { useCase, communitiesStore };
+  }
+
+  it("hides private communities from unauthenticated users and blocks non-member access", async () => {
+    const { useCase } = setupCommunitiesTest();
+
+    const guestList = await useCase.listCommunities(null);
+    expect(guestList.map((c) => c.id)).toEqual(["comm-public"]);
+
+    await expect(useCase.getCommunityDetail("comm-private", null)).rejects.toThrow(
+      "privada",
+    );
+    await expect(
+      useCase.getCommunityDetail("comm-private", "stranger"),
+    ).rejects.toThrow("privada");
+    await expect(
+      useCase.joinCommunity("comm-private", "stranger"),
+    ).rejects.toThrow("código de convite");
+
+    await useCase.joinByInviteCode("PRIV9999", "stranger");
+    const joinedDetail = await useCase.getCommunityDetail("comm-private", "stranger");
+    expect(joinedDetail.isMember).toBe(true);
+    // Invite code for private community is hidden from non-organizer members
+    expect(joinedDetail.community.inviteCode).toBe("");
+
+    const organizerDetail = await useCase.getCommunityDetail("comm-private", "org-1");
+    expect(organizerDetail.community.inviteCode).toBe("PRIV9999");
+  });
+
+  it("allows only the organizer to switch public/private visibility and regenerate invite code", async () => {
+    const { useCase } = setupCommunitiesTest();
+
+    await expect(
+      useCase.updateCommunity("comm-public", "member-1", { isPublic: false }),
+    ).rejects.toThrow("organizador");
+
+    const madePrivate = await useCase.updateCommunity("comm-public", "org-1", {
+      isPublic: false,
+    });
+    expect(madePrivate.isPublic).toBe(false);
+
+    const regenerated = await useCase.updateCommunity("comm-public", "org-1", {
+      regenerateInviteCode: true,
+      isPublic: true,
+    });
+    expect(regenerated.isPublic).toBe(true);
+    expect(regenerated.inviteCode).not.toBe("PUB12345");
+    expect(regenerated.inviteCode).toHaveLength(8);
   });
 });

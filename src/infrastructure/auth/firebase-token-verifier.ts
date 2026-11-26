@@ -1,8 +1,15 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { DomainError } from "@/domain/errors/domain-error";
 
-const FIREBASE_PROJECT_ID =
-  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "bible-marathon-db3b9";
+function getFirebaseProjectId(): string {
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!projectId) {
+    throw new Error("Configuração do Firebase ausente no servidor.");
+  }
+  return projectId;
+}
 
 const JWKS = createRemoteJWKSet(
   new URL(
@@ -28,10 +35,12 @@ export async function verifyFirebaseBearerToken(
     throw new DomainError("Token de autenticação inválido.", "UNAUTHORIZED");
   }
 
+  const projectId = getFirebaseProjectId();
+
   try {
     const { payload } = await jwtVerify(token, JWKS, {
-      issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
-      audience: FIREBASE_PROJECT_ID,
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
     });
 
     const uid = typeof payload.sub === "string" ? payload.sub : "";

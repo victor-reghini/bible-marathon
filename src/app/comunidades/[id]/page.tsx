@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Heart } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Copy, Globe, Heart, Lock, RefreshCw } from "lucide-react";
 import type { BibleTranslation } from "@/domain/entities/bible";
 import type { CommunityMetrics } from "@/domain/entities/community";
 import type { ReadingPlan } from "@/domain/entities/reading-plan";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import type { CommunityDetailDto } from "@/application/use-cases/manage-communities.use-case";
 import { AppShell } from "@/presentation/components/app-shell";
 import { EnrollModal } from "@/presentation/components/plan-modals";
@@ -14,6 +15,7 @@ import {
   EmptyPaperState,
   ErrorBanner,
   LoadingPaper,
+  PaginationControls,
   ProgressBar,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
@@ -28,6 +30,11 @@ export default function CommunityDetailPage() {
 
   const communityId = params.id;
   const [tab, setTab] = useState<"posts" | "plans" | "metrics">("posts");
+  const [postsPage, setPostsPage] = useState(1);
+  const [plansPage, setPlansPage] = useState(1);
+  const [metricsPlansPage, setMetricsPlansPage] = useState(1);
+  const [metricsMembersPage, setMetricsMembersPage] = useState(1);
+  const [updatingVisibility, setUpdatingVisibility] = useState(false);
   const [detail, setDetail] = useState<CommunityDetailDto | null>(null);
   const [metrics, setMetrics] = useState<CommunityMetrics | null>(null);
   const [availablePlans, setAvailablePlans] = useState<ReadingPlan[]>([]);
@@ -211,6 +218,73 @@ export default function CommunityDetailPage() {
     }
   };
 
+  const handleToggleVisibility = async () => {
+    if (!detail) return;
+    setUpdatingVisibility(true);
+    setError(null);
+    try {
+      const nextPublic = !detail.community.isPublic;
+      await apiFetch(`/api/communities/${communityId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isPublic: nextPublic }),
+      });
+      setFeedback(
+        nextPublic
+          ? t.communitiesPage.publicLabel
+          : t.communitiesPage.privateLabel,
+      );
+      await loadCommunity();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao alterar visibilidade.");
+    } finally {
+      setUpdatingVisibility(false);
+    }
+  };
+
+  const handleRegenerateInviteCode = async () => {
+    if (!window.confirm(t.communitiesPage.regenerateCodeConfirm)) return;
+    setUpdatingVisibility(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/communities/${communityId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ regenerateInviteCode: true }),
+      });
+      setFeedback(t.communitiesPage.regenerateCode);
+      await loadCommunity();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao gerar novo código.");
+    } finally {
+      setUpdatingVisibility(false);
+    }
+  };
+
+  const handleCopyInviteCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback(t.communitiesPage.inviteCodeCopied);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
+  const pagedPosts = useMemo(
+    () => paginateArray(detail?.posts ?? [], postsPage, 10),
+    [detail?.posts, postsPage],
+  );
+  const pagedSharedPlans = useMemo(
+    () => paginateArray(detail?.sharedPlans ?? [], plansPage, 10),
+    [detail?.sharedPlans, plansPage],
+  );
+  const pagedMetricsPlans = useMemo(
+    () => paginateArray(metrics?.perPlanMetrics ?? [], metricsPlansPage, 6),
+    [metrics?.perPlanMetrics, metricsPlansPage],
+  );
+  const pagedMetricsMembers = useMemo(
+    () => paginateArray(metrics?.memberSummaries ?? [], metricsMembersPage, 15),
+    [metrics?.memberSummaries, metricsMembersPage],
+  );
+
   return (
     <AppShell
       title={detail?.community.name ?? t.communitiesPage.title}
@@ -270,15 +344,72 @@ export default function CommunityDetailPage() {
           )}
 
           {/* Community Overview Bar */}
-          <section className="rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-4 space-y-2">
+          <section className="space-y-3 rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {detail.community.isPublic ? (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-[#B7CEBC] bg-[#E3ECE4] px-2.5 py-1 text-xs font-semibold text-[#2B4330]">
+                    <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.communitiesPage.publicLabel}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-[#DFB99E] bg-[#F5E6DB] px-2.5 py-1 text-xs font-semibold text-[#7D411D]">
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.communitiesPage.privateLabel}</span>
+                  </span>
+                )}
+                <span className="text-xs text-[#5C5145]">
+                  {t.communitiesPage.memberLikeHint}
+                </span>
+              </div>
+
+              {detail.isOrganizer && (
+                <button
+                  type="button"
+                  disabled={updatingVisibility}
+                  onClick={handleToggleVisibility}
+                  className="min-h-[40px] rounded-lg border border-[#6E4F3A] bg-[#EFE9DA] px-3 text-xs font-semibold text-[#6E4F3A] hover:bg-[#E2D9C5] disabled:opacity-50"
+                >
+                  {detail.community.isPublic
+                    ? t.communitiesPage.makePrivate
+                    : t.communitiesPage.makePublic}
+                </button>
+              )}
+            </div>
+
             {detail.community.description && (
               <p className="text-sm text-[#5C5145]">{detail.community.description}</p>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C5145]">
-              <span>{t.communitiesPage.memberLikeHint}</span>
-              <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2.5 py-1 font-semibold text-[#2A231C]">
-                {t.communitiesPage.inviteCodeLabel}: {detail.community.inviteCode}
-              </span>
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#E6DEC9] pt-2.5 text-xs text-[#5C5145]">
+              {detail.community.inviteCode ? (
+                <>
+                  <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2.5 py-1.5 font-semibold text-[#2A231C]">
+                    {t.communitiesPage.inviteCodeLabel}: {detail.community.inviteCode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyInviteCode(detail.community.inviteCode)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#BFB297] bg-[#F5F0E4] px-3 text-xs font-semibold text-[#2A231C] hover:bg-[#EFE9DA]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.communitiesPage.copyInviteCode}</span>
+                  </button>
+                  {detail.isOrganizer && (
+                    <button
+                      type="button"
+                      disabled={updatingVisibility}
+                      onClick={handleRegenerateInviteCode}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#BFB297] bg-[#F5F0E4] px-3 text-xs font-semibold text-[#2A231C] hover:bg-[#EFE9DA] disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.communitiesPage.regenerateCode}</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span>{t.communitiesPage.privateCodeOrganizerOnly}</span>
+              )}
             </div>
           </section>
 
@@ -365,7 +496,7 @@ export default function CommunityDetailPage() {
                 />
               ) : (
                 <div className="space-y-3">
-                  {detail.posts.map((post) => (
+                  {pagedPosts.items.map((post) => (
                     <article
                       key={post.id}
                       className="rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-5 space-y-3"
@@ -420,6 +551,13 @@ export default function CommunityDetailPage() {
                       </div>
                     </article>
                   ))}
+                  <PaginationControls
+                    page={pagedPosts.pagination.page}
+                    totalPages={pagedPosts.pagination.totalPages}
+                    totalItems={pagedPosts.pagination.totalItems}
+                    pageSize={pagedPosts.pagination.pageSize}
+                    onPageChange={setPostsPage}
+                  />
                 </div>
               )}
             </div>
@@ -465,8 +603,9 @@ export default function CommunityDetailPage() {
                   description={t.communitiesPage.memberLikeHint}
                 />
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {detail.sharedPlans.map((sp) => (
+                <div className="space-y-4">
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {pagedSharedPlans.items.map((sp) => (
                     <article
                       key={sp.id}
                       className="flex flex-col justify-between rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-5"
@@ -538,6 +677,14 @@ export default function CommunityDetailPage() {
                       </div>
                     </article>
                   ))}
+                  </div>
+                  <PaginationControls
+                    page={pagedSharedPlans.pagination.page}
+                    totalPages={pagedSharedPlans.pagination.totalPages}
+                    totalItems={pagedSharedPlans.pagination.totalItems}
+                    pageSize={pagedSharedPlans.pagination.pageSize}
+                    onPageChange={setPlansPage}
+                  />
                 </div>
               )}
             </div>
@@ -596,7 +743,7 @@ export default function CommunityDetailPage() {
                     {t.communitiesPage.plansTab}
                   </h2>
                   <div className="grid gap-3 md:grid-cols-2">
-                    {metrics.perPlanMetrics.map((pm) => (
+                    {pagedMetricsPlans.items.map((pm) => (
                       <div
                         key={pm.planId}
                         className="rounded-xl border border-[#D8CEB8] bg-[#FAF7EE] p-4 space-y-2"
@@ -617,6 +764,13 @@ export default function CommunityDetailPage() {
                       </div>
                     ))}
                   </div>
+                  <PaginationControls
+                    page={pagedMetricsPlans.pagination.page}
+                    totalPages={pagedMetricsPlans.pagination.totalPages}
+                    totalItems={pagedMetricsPlans.pagination.totalItems}
+                    pageSize={pagedMetricsPlans.pagination.pageSize}
+                    onPageChange={setMetricsPlansPage}
+                  />
                 </section>
               )}
 
@@ -636,7 +790,7 @@ export default function CommunityDetailPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E6DEC9]">
-                      {metrics.memberSummaries.map((m) => (
+                      {pagedMetricsMembers.items.map((m) => (
                         <tr key={m.userId}>
                           <td className="px-4 py-3 font-semibold text-[#2A231C]">
                             {m.displayName}
@@ -660,6 +814,13 @@ export default function CommunityDetailPage() {
                     </tbody>
                   </table>
                 </div>
+                <PaginationControls
+                  page={pagedMetricsMembers.pagination.page}
+                  totalPages={pagedMetricsMembers.pagination.totalPages}
+                  totalItems={pagedMetricsMembers.pagination.totalItems}
+                  pageSize={pagedMetricsMembers.pagination.pageSize}
+                  onPageChange={setMetricsMembersPage}
+                />
               </section>
             </div>
           )}

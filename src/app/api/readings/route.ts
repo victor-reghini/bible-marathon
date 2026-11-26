@@ -11,11 +11,17 @@ export async function GET(request: Request) {
     const bookId = url.searchParams.get("bookId") || undefined;
     const moodParam = url.searchParams.get("mood");
     const mood = moodParam ? MoodSchema.parse(moodParam) : undefined;
+    const pageParam = url.searchParams.get("page");
+    const pageSizeParam = url.searchParams.get("pageSize");
+    const page = pageParam ? Number(pageParam) : undefined;
+    const pageSize = pageSizeParam ? Number(pageSizeParam) : undefined;
 
     const history = await container.getReadingHistoryUseCase.execute(user.uid, {
       translationId,
       bookId,
       mood,
+      page,
+      pageSize,
     });
     return NextResponse.json(history);
   } catch (err) {

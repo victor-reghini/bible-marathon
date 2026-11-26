@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { ReadingLog } from "@/domain/entities/reading-log";
 import type {
   CreateReadingLogInput,
@@ -38,8 +38,10 @@ export class DrizzleReadingLogRepository implements ReadingLogRepository {
     return rows[0] ?? null;
   }
 
-  async findByUserId(userId: string, filter?: ReadingLogFilter): Promise<ReadingLog[]> {
-    const db = getDb();
+  private buildUserConditions(
+    userId: string,
+    filter?: Omit<ReadingLogFilter, "limit" | "offset">,
+  ) {
     const conditions = [eq(readingLogs.userId, userId)];
     if (filter?.translationId) {
       conditions.push(eq(readingLogs.translationId, filter.translationId));
@@ -53,6 +55,12 @@ export class DrizzleReadingLogRepository implements ReadingLogRepository {
     if (filter?.enrollmentId) {
       conditions.push(eq(readingLogs.enrollmentId, filter.enrollmentId));
     }
+    return conditions;
+  }
+
+  async findByUserId(userId: string, filter?: ReadingLogFilter): Promise<ReadingLog[]> {
+    const db = getDb();
+    const conditions = this.buildUserConditions(userId, filter);
 
     const baseQuery = db
       .select(LOG_COLUMNS)
@@ -67,6 +75,19 @@ export class DrizzleReadingLogRepository implements ReadingLogRepository {
       return baseQuery.limit(filter.limit);
     }
     return baseQuery;
+  }
+
+  async countByUserId(
+    userId: string,
+    filter?: Omit<ReadingLogFilter, "limit" | "offset">,
+  ): Promise<number> {
+    const db = getDb();
+    const conditions = this.buildUserConditions(userId, filter);
+    const rows = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(readingLogs)
+      .where(and(...conditions));
+    return rows[0]?.count ?? 0;
   }
 
   async findByUserIds(userIds: string[]): Promise<ReadingLog[]> {

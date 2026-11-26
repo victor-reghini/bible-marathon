@@ -14,12 +14,14 @@ import {
 import type { PlanMode } from "@/domain/entities/reading-plan";
 import { formatBibleReference } from "@/domain/value-objects/bible-reference";
 import { addDaysIso } from "@/domain/value-objects/date-utils";
+import { paginateArray } from "@/domain/value-objects/pagination";
 import { AppShell } from "@/presentation/components/app-shell";
 import { TranslationSelect } from "@/presentation/components/translation-select";
 import {
   EmptyPaperState,
   ErrorBanner,
   LoadingPaper,
+  PaginationControls,
 } from "@/presentation/components/ui-primitives";
 import { useAuth } from "@/presentation/context/auth-context";
 import { useI18n } from "@/presentation/i18n/i18n-context";
@@ -65,12 +67,14 @@ export default function NewPlanPage() {
 
   // Mode 1: by_books ordered book IDs
   const [selectedBookIds, setSelectedBookIds] = useState<string[]>([]);
+  const [booksPage, setBooksPage] = useState(1);
 
   // Mode 2: interleaved tracks
   const [tracks, setTracks] = useState<string[][]>([[], []]);
 
   // Mode 3: by_chapters custom items
   const [customItems, setCustomItems] = useState<DraftCustomItem[]>([]);
+  const [customPage, setCustomPage] = useState(1);
   const [newItemDay, setNewItemDay] = useState(1);
   const [newItemBookId, setNewItemBookId] = useState("gen");
   const [newItemChStart, setNewItemChStart] = useState(1);
@@ -222,6 +226,16 @@ export default function NewPlanPage() {
     }
     return Array.from(groups.entries()).sort((a, b) => a[0] - b[0]);
   }, [customItems, isDated]);
+
+  const pagedCanonBooks = useMemo(
+    () => paginateArray(canonBooks, booksPage, 24),
+    [canonBooks, booksPage],
+  );
+
+  const pagedCustomGroups = useMemo(
+    () => paginateArray(groupedCustomItems, customPage, 8),
+    [groupedCustomItems, customPage],
+  );
 
   // Forecast preview calculation
   const previewSummary = useMemo(() => {
@@ -423,6 +437,7 @@ export default function NewPlanPage() {
                   onChange={(e) => {
                     const nextCanon = e.target.value as CanonType;
                     setCanonScope(nextCanon);
+                    setBooksPage(1);
                     const allowedIds = new Set(
                       books
                         .filter((b) => isBookInCanon(b, nextCanon))
@@ -649,13 +664,13 @@ export default function NewPlanPage() {
                 </div>
 
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <div>
-                    <p className="mb-2 text-xs font-semibold text-[#5C5145]">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[#5C5145]">
                       Livros disponíveis ({canonBooks.length}):
                     </p>
-                    <div className="max-h-72 overflow-y-auto rounded-lg border border-[#D8CEB8] bg-[#F5F0E4] p-2">
+                    <div className="rounded-lg border border-[#D8CEB8] bg-[#F5F0E4] p-2">
                       <div className="grid grid-cols-2 gap-1.5">
-                        {canonBooks.map((b) => {
+                        {pagedCanonBooks.items.map((b) => {
                           const checked = selectedBookIds.includes(b.id);
                           return (
                             <label
@@ -678,6 +693,13 @@ export default function NewPlanPage() {
                         })}
                       </div>
                     </div>
+                    <PaginationControls
+                      page={pagedCanonBooks.pagination.page}
+                      totalPages={pagedCanonBooks.pagination.totalPages}
+                      totalItems={pagedCanonBooks.pagination.totalItems}
+                      pageSize={pagedCanonBooks.pagination.pageSize}
+                      onPageChange={setBooksPage}
+                    />
                   </div>
 
                   <div>
@@ -973,7 +995,7 @@ export default function NewPlanPage() {
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {groupedCustomItems.map(([dayNum, dayItems]) => (
+                    {pagedCustomGroups.items.map(([dayNum, dayItems]) => (
                       <div
                         key={dayNum}
                         className="rounded-xl border border-[#D8CEB8] bg-[#F5F0E4] p-3.5 space-y-2"
@@ -1020,6 +1042,13 @@ export default function NewPlanPage() {
                         </ul>
                       </div>
                     ))}
+                    <PaginationControls
+                      page={pagedCustomGroups.pagination.page}
+                      totalPages={pagedCustomGroups.pagination.totalPages}
+                      totalItems={pagedCustomGroups.pagination.totalItems}
+                      pageSize={pagedCustomGroups.pagination.pageSize}
+                      onPageChange={setCustomPage}
+                    />
                   </div>
                 )}
               </div>
