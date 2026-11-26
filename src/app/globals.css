@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f5f0e4;
+  --paper-card: #efe9da;
+  --paper-elevated: #faf7ee;
+  --paper-sidebar: #eae2cf;
+  --border-paper: #d8ceb8;
+  --border-strong: #bfb297;
+  --green-matte: #3e5c45;
+  --green-matte-hover: #314a37;
+  --green-soft: #e3ece4;
+  --brown-matte: #6e4f3a;
+  --brown-matte-hover: #573e2d;
+  --brown-soft: #ece3d8;
+  --ink-primary: #2a231c;
+  --ink-secondary: #5c5145;
+  --status-behind: #9a562b;
+  --status-behind-soft: #f5e6db;
+  --status-error: #8e3b36;
+  --status-error-soft: #f6e3e1;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--paper);
+    color: var(--ink-primary);
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif-editorial {
+    font-family: var(--font-serif), Georgia, serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars matching paper tone */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--paper);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
