@@ -20,6 +20,7 @@ import {
   paginateArray,
 } from "@/domain/value-objects/pagination";
 import { BIBLE_BOOKS_SEED } from "@/infrastructure/database/bible-data";
+import { DICTIONARIES } from "@/presentation/i18n/dictionaries";
 
 describe("SyncUserUseCase (profile persistence & admin role)", () => {
   it("never overwrites saved displayName when Firebase JWT has stale name, and assigns admin to owner email", async () => {
@@ -453,5 +454,42 @@ describe("ManageCommunitiesUseCase (public & private communities)", () => {
     expect(regenerated.isPublic).toBe(true);
     expect(regenerated.inviteCode).not.toBe("PUB12345");
     expect(regenerated.inviteCode).toHaveLength(8);
+  });
+});
+
+function collectLeafKeys(obj: unknown, prefix = ""): Array<[string, unknown]> {
+  if (typeof obj !== "object" || obj === null) {
+    return [[prefix, obj]];
+  }
+  const entries: Array<[string, unknown]> = [];
+  for (const [k, v] of Object.entries(obj)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    entries.push(...collectLeafKeys(v, path));
+  }
+  return entries;
+}
+
+describe("i18n Dictionaries completeness", () => {
+  it("defines identical non-empty keys and pagination placeholders across all 5 locales", () => {
+    const baseLeaves = collectLeafKeys(DICTIONARIES.pt);
+    const baseKeys = baseLeaves.map(([k]) => k).sort();
+
+    for (const locale of ["pt", "en", "es", "it", "fr"] as const) {
+      const dict = DICTIONARIES[locale];
+      const leaves = collectLeafKeys(dict);
+      const keys = leaves.map(([k]) => k).sort();
+
+      expect(keys).toEqual(baseKeys);
+      for (const [, val] of leaves) {
+        expect(typeof val).toBe("string");
+        expect(String(val).trim().length).toBeGreaterThan(0);
+      }
+
+      expect(dict.common.showingRange).toContain("{start}");
+      expect(dict.common.showingRange).toContain("{end}");
+      expect(dict.common.showingRange).toContain("{total}");
+      expect(dict.common.pageOf).toContain("{page}");
+      expect(dict.common.pageOf).toContain("{total}");
+    }
   });
 });

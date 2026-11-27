@@ -337,7 +337,7 @@ function PlanDetailContent() {
       title={planDetail?.plan.title ?? t.nav.plans}
       subtitle={
         planDetail
-          ? `${t.planModes[planDetail.plan.mode]} | ${
+          ? `${t.planModes?.[planDetail.plan.mode] ?? planDetail.plan.mode} | ${
               planDetail.plan.isDated && planDetail.plan.totalDays
                 ? `${planDetail.plan.totalDays} ${t.common.days}`
                 : t.statuses.flexible
@@ -567,7 +567,9 @@ function PlanDetailContent() {
                               {item.log && (
                                 <p className="text-xs text-[#5C5145]">
                                   {formatDate(item.log.readDate)}
-                                  {item.log.mood ? ` (${t.moods[item.log.mood].label})` : ""}
+                                  {item.log.mood
+                                    ? ` (${t.moods?.[item.log.mood]?.label ?? item.log.mood})`
+                                    : ""}
                                 </p>
                               )}
                               {item.log?.comment && (

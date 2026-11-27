@@ -131,7 +131,7 @@ export default function AdminPage() {
 
           <div className="space-y-2.5">
             {users.map((u) => {
-              const isMainAdmin = u.email.toLowerCase() === ADMIN_EMAIL;
+              const isMainAdmin = (u.email ?? "").toLowerCase() === ADMIN_EMAIL;
               return (
                 <div
                   key={u.id}

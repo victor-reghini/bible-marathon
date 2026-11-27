@@ -138,7 +138,10 @@ export function MoodSelector({
     <div className="flex flex-wrap gap-2">
       {MOOD_OPTIONS.map((opt) => {
         const selected = value === opt.value;
-        const translated = t.moods[opt.value];
+        const translated = t.moods?.[opt.value] ?? {
+          label: opt.label,
+          description: opt.description,
+        };
         return (
           <button
             key={opt.value}
@@ -259,11 +262,17 @@ export function PaginationControls({
   const end = Math.min(safePage * pageSize, totalItems);
   const visiblePages = getVisiblePageNumbers(safePage, totalPages);
 
-  const rangeText = t.common.showingRange
+  const showingTemplate =
+    t.common?.showingRange ?? "Mostrando {start}-{end} de {total}";
+  const pageOfTemplate = t.common?.pageOf ?? "Página {page} de {total}";
+  const previousLabel = t.common?.previous ?? "Anterior";
+  const nextLabel = t.common?.next ?? "Próxima";
+
+  const rangeText = showingTemplate
     .replace("{start}", String(start))
     .replace("{end}", String(end))
     .replace("{total}", String(totalItems));
-  const pageOfText = t.common.pageOf
+  const pageOfText = pageOfTemplate
     .replace("{page}", String(safePage))
     .replace("{total}", String(totalPages));
 
@@ -282,11 +291,11 @@ export function PaginationControls({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          aria-label={t.common.previous}
+          aria-label={previousLabel}
           className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#BFB297] bg-[#FAF7EE] px-3 text-xs font-semibold text-[#2A231C] transition-colors hover:bg-[#E2D9C5] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E5C45]"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          <span>{t.common.previous}</span>
+          <span>{previousLabel}</span>
         </button>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -320,10 +329,10 @@ export function PaginationControls({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
-          aria-label={t.common.next}
+          aria-label={nextLabel}
           className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#BFB297] bg-[#FAF7EE] px-3 text-xs font-semibold text-[#2A231C] transition-colors hover:bg-[#E2D9C5] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3E5C45]"
         >
-          <span>{t.common.next}</span>
+          <span>{nextLabel}</span>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>

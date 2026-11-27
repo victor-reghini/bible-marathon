@@ -149,7 +149,7 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6E4F3A]">
                       <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5">
-                        {t.planModes[plan.mode]}
+                        {t.planModes?.[plan.mode] ?? plan.mode}
                       </span>
                       <span>
                         {plan.isDated && plan.totalDays
@@ -327,7 +327,9 @@ export default function DashboardPage() {
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 {metrics.planSummaries.map((summary) => {
-                  const statusLabel = t.statuses[summary.forecast.scheduleStatus];
+                  const statusLabel =
+                    t.statuses?.[summary.forecast.scheduleStatus] ??
+                    summary.forecast.scheduleStatus;
                   const barTone =
                     summary.forecast.scheduleStatus === "behind"
                       ? "behind"
@@ -350,7 +352,8 @@ export default function DashboardPage() {
                               {summary.planTitle}
                             </Link>
                             <p className="text-xs text-[#5C5145]">
-                              {summary.translationCode} | {t.planModes[summary.planMode]}
+                              {summary.translationCode} |{" "}
+                              {t.planModes?.[summary.planMode] ?? summary.planMode}
                             </p>
                           </div>
                           <span

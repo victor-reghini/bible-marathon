@@ -139,7 +139,7 @@ export default function PlansPage() {
     try {
       await apiFetch(`/api/plans/${plan.id}`, { method: "DELETE" });
       setDeleteSharedTarget(null);
-      setFeedback(`"${plan.title}" ${t.common.delete.toLowerCase()}.`);
+      setFeedback(`"${plan.title}" ${(t.common?.delete ?? "Excluir").toLowerCase()}.`);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao excluir plano.");
@@ -387,7 +387,7 @@ export default function PlansPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                         <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#6E4F3A]">
-                          {t.planModes[plan.mode]}
+                          {t.planModes?.[plan.mode] ?? plan.mode}
                         </span>
                         <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#5C5145]">
                           {plan.isDated && plan.totalDays

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Star } from "lucide-react";
 import type { BibleTranslation, CanonType } from "@/domain/entities/bible";
 import type { MoodType } from "@/domain/entities/reading-log";
 import type { TranslationProgressSummary } from "@/domain/value-objects/metrics";
@@ -253,9 +254,15 @@ function DiaryAndTranslationsContent() {
               <div className="flex flex-wrap gap-2">
                 <Link
                   href="/conta"
-                  className="inline-flex min-h-[44px] items-center rounded-lg border border-[#3E5C45] bg-[#E3ECE4] px-3.5 text-xs font-semibold text-[#2B4330]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#3E5C45] bg-[#E3ECE4] px-3.5 text-xs font-semibold text-[#2B4330]"
                 >
-                  {t.common.favoritesLabel} ({favoriteIds.length})
+                  <Star
+                    className="h-3.5 w-3.5 fill-[#3E5C45] text-[#3E5C45]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {t.common.favoritesLabel} ({favoriteIds.length})
+                  </span>
                 </Link>
                 <button
                   type="button"
@@ -311,7 +318,7 @@ function DiaryAndTranslationsContent() {
                     <option value="">Todos</option>
                     {MOOD_OPTIONS.map((m) => (
                       <option key={m.value} value={m.value}>
-                        {t.moods[m.value].label}
+                        {t.moods?.[m.value]?.label ?? m.label}
                       </option>
                     ))}
                   </select>
@@ -349,7 +356,7 @@ function DiaryAndTranslationsContent() {
                             </span>
                             {log.mood && (
                               <span className="rounded border border-[#B7CEBC] bg-[#E3ECE4] px-2 py-0.5 text-xs font-semibold text-[#2B4330]">
-                                {t.moods[log.mood].label}
+                                {t.moods?.[log.mood]?.label ?? log.mood}
                               </span>
                             )}
                           </div>
@@ -431,13 +438,23 @@ function DiaryAndTranslationsContent() {
                         <button
                           type="button"
                           onClick={() => handleToggleFavorite(tr.translationId)}
-                          className={`min-h-[40px] rounded-lg border px-3 text-xs font-semibold ${
+                          aria-pressed={isFav}
+                          aria-label={t.common.onlyFavorites}
+                          title={t.common.onlyFavorites}
+                          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border px-3 text-xs font-semibold ${
                             isFav
                               ? "border-[#3E5C45] bg-[#E3ECE4] text-[#2B4330]"
                               : "border-[#BFB297] bg-[#EFE9DA] text-[#5C5145]"
                           }`}
                         >
-                          {isFav ? t.common.onlyFavorites : `+ ${t.common.onlyFavorites}`}
+                          <Star
+                            className={
+                              isFav
+                                ? "h-4 w-4 fill-[#3E5C45] text-[#3E5C45]"
+                                : "h-4 w-4 text-[#6E4F3A]"
+                            }
+                            aria-hidden="true"
+                          />
                         </button>
                         <span className="font-serif-editorial text-2xl font-semibold text-[#6E4F3A] tabular-nums">
                           {tr.percentage}%

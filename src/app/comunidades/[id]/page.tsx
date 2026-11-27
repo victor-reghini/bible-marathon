@@ -613,7 +613,7 @@ export default function CommunityDetailPage() {
                       <div>
                         <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#6E4F3A]">
                           <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5">
-                            {t.planModes[sp.planMode]}
+                            {t.planModes?.[sp.planMode] ?? sp.planMode}
                           </span>
                           <span>
                             {sp.isDated && sp.totalDays
@@ -757,7 +757,8 @@ export default function CommunityDetailPage() {
                         <ProgressBar percentage={pm.completionRate} />
                         <p className="text-xs text-[#5C5145] tabular-nums">
                           {pm.participantsCount} {t.communitiesPage.membersCount} |{" "}
-                          {pm.completedCount} {t.statuses.completed.toLowerCase()} |{" "}
+                          {pm.completedCount}{" "}
+                          {(t.statuses?.completed ?? "Concluído").toLowerCase()} |{" "}
                           {t.communitiesPage.metricsPunctuality}: {pm.onTimePercentage}% |{" "}
                           {t.communitiesPage.metricsDelay}: {pm.delayedPercentage}%
                         </p>
@@ -797,7 +798,7 @@ export default function CommunityDetailPage() {
                           </td>
                           <td className="px-4 py-3 tabular-nums">
                             {m.averageProgressPercent}% ({m.completedPlansCount}{" "}
-                            {t.statuses.completed.toLowerCase()})
+                            {(t.statuses?.completed ?? "Concluído").toLowerCase()})
                           </td>
                           <td className="px-4 py-3 tabular-nums">
                             {m.currentStreakDays} {t.common.days}
@@ -806,7 +807,7 @@ export default function CommunityDetailPage() {
                             <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-xs font-semibold text-[#2A231C]">
                               {m.status === "no_plan"
                                 ? "-"
-                                : t.statuses[m.status]}
+                                : (t.statuses?.[m.status] ?? m.status)}
                             </span>
                           </td>
                         </tr>

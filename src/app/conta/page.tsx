@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Star } from "lucide-react";
 import type { BibleTranslation } from "@/domain/entities/bible";
 import {
   ADMIN_EMAIL,
@@ -637,6 +638,8 @@ export default function AccountPage() {
                     type="button"
                     disabled={togglingFavId === tr.id}
                     onClick={() => handleToggleFavorite(tr.id)}
+                    aria-pressed={isFav}
+                    title={t.common.onlyFavorites}
                     className={`flex min-h-[44px] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
                       isFav
                         ? "border-[#3E5C45] bg-[#E3ECE4] text-[#2B4330]"
@@ -652,8 +655,18 @@ export default function AccountPage() {
                         {tr.canonType === "catholic_73" ? t.common.books73 : t.common.books66}
                       </p>
                     </div>
-                    <span className="shrink-0 font-semibold">
-                      {isFav ? t.common.onlyFavorites : "+"}
+                    <span className="inline-flex shrink-0 items-center">
+                      <Star
+                        className={
+                          isFav
+                            ? "h-4 w-4 fill-[#3E5C45] text-[#3E5C45]"
+                            : "h-4 w-4 text-[#6E4F3A]"
+                        }
+                        aria-hidden="true"
+                      />
+                      {isFav && (
+                        <span className="sr-only">{t.common.onlyFavorites}</span>
+                      )}
                     </span>
                   </button>
                 );

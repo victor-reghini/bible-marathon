@@ -61,7 +61,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const t = DICTIONARIES[locale];
+  const t = DICTIONARIES[locale] ?? DICTIONARIES.pt;
 
   const getBookName = useCallback(
     (bookId: string, fallback?: string) =>

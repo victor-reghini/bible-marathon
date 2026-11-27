@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Star } from "lucide-react";
 import type { BibleTranslation } from "@/domain/entities/bible";
 import { useI18n } from "@/presentation/i18n/i18n-context";
 
@@ -48,7 +49,7 @@ export function TranslationSelect({
         )}
         {displayedTranslations.map((tr) => (
           <option key={tr.id} value={tr.id}>
-            {favSet.has(tr.id) ? "[Fav] " : ""}
+            {favSet.has(tr.id) ? "★ " : ""}
             {tr.code} - {tr.name} ({tr.language},{" "}
             {tr.canonType === "catholic_73" ? t.common.books73 : t.common.books66})
           </option>
@@ -68,9 +69,15 @@ export function TranslationSelect({
         <button
           type="button"
           onClick={() => setShowAll(false)}
-          className="text-xs font-semibold text-[#6E4F3A] hover:underline"
+          aria-label={t.common.onlyFavorites}
+          title={t.common.onlyFavorites}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[#6E4F3A] hover:underline"
         >
-          {t.common.onlyFavorites} ({favoriteIds.length})
+          <Star
+            className="h-3.5 w-3.5 fill-[#6E4F3A] text-[#6E4F3A]"
+            aria-hidden="true"
+          />
+          <span>({favoriteIds.length})</span>
         </button>
       )}
     </div>

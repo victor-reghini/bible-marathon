@@ -272,7 +272,7 @@ export default function CommunitiesPage() {
                       {comm.membersCount} {t.communitiesPage.membersCount}
                     </span>
                     <span className="rounded border border-[#D8CEB8] bg-[#EFE9DA] px-2 py-0.5 text-[#5C5145]">
-                      {comm.plansCount} {t.nav.plans.toLowerCase()}
+                      {comm.plansCount} {(t.nav?.plans ?? "Planos").toLowerCase()}
                     </span>
                     {comm.isOrganizer && (
                       <span className="rounded border border-[#B7CEBC] bg-[#E3ECE4] px-2 py-0.5 text-[#2B4330]">
